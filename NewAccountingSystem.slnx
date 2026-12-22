@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="newaccountingsystem.client/newaccountingsystem.client.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="NewAccountingSystem.Server/NewAccountingSystem.Server.csproj" />
+</Solution>

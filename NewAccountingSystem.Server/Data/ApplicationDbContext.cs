@@ -1,0 +1,357 @@
+using NewAccountingSystem.Server.Models.Inventory;
+using NewAccountingSystem.Server.Models.Identity;
+using Microsoft.EntityFrameworkCore;
+using NewAccountingSystem.Server.Models.Settings;
+using NewAccountingSystem.Server.Models.Accounts;
+using NewAccountingSystem.Server.Models.Accounting;
+using NewAccountingSystem.Server.Models.Purchase;
+using NewAccountingSystem.Server.Models.Sales;
+using NewAccountingSystem.Server.Models.Shares;
+using System.Security.Claims;
+using NewAccountingSystem.Server.Models.Messaging;
+
+namespace NewAccountingSystem.Server.Data
+{
+    public class ApplicationDbContext(
+        DbContextOptions<ApplicationDbContext> options,
+        IHttpContextAccessor httpContextAccessor) : DbContext(options)
+    {
+        private string CurrentUserId => httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        private bool IsAdministrator => httpContextAccessor.HttpContext?.User.IsInRole(SystemRoles.Administrator) == true;
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // Seed default roles
+            modelBuilder.Entity<Role>().HasData(
+                new Role() { 
+                    Id = "65a02658-9b8d-4505-95af-5edd8634bb35",
+                    ConcurrencyStamp = "085747f8-ab1e-4c43-9d7a-9c3f1b7c8d65",
+                    Name = "Administrator",
+                    NormalizedName = "ADMINISTRATOR",
+                    PashtoName = "مدیر"
+                },
+                new Role()
+                {
+                    Id = "4877847e-e120-4d16-bb07-d37ae91afbf2",
+                    ConcurrencyStamp = "0aad0b13-7d71-4b23-bc8b-bb6c89dfa078",
+                    Name = "Seller",
+                    NormalizedName = "SELLER",
+                    PashtoName = "فروش کوونکی"
+                },
+                new Role()
+                {
+                    Id = "1be9d138-e703-4532-ac94-d6fb3639e96e",
+                    ConcurrencyStamp = "c4f762eb-8c37-48f7-835a-0d3bb4220f87",
+                    Name = "Purchaser",
+                    NormalizedName = "PURCHASER",
+                    PashtoName = "خرید کوونکی"
+                },
+                new Role()
+                {
+                    Id = "e7073afe-407b-44c3-bf9d-b6c53728204a",
+                    ConcurrencyStamp = "d1398197-d8c0-48cf-bc4e-dde4d600a64b",
+                    Name = "Warehouse Man",
+                    NormalizedName = "WAREHOUSE MAN",
+                    PashtoName = "ګدام دار"
+                },
+                new Role()
+                {
+                    Id = "19e49db9-95a7-4e5d-bfcb-e7bd0ff1ad8d",
+                    ConcurrencyStamp = "325efddc-5b32-438e-84b8-dbce6879b8d2",
+                    Name = "Finance Manager",
+                    NormalizedName = "FINANCE MANAGER",
+                    PashtoName = "مالي مدیر"
+                }
+            );
+
+                
+            modelBuilder.Entity<StockTransactionType>().HasData(
+                new StockTransactionType
+                {
+                    ID = 1,
+                    Name = "ابتدایي موجودي",
+                },
+                new StockTransactionType
+                {
+                    ID = 2,
+                    Name = "ګدام ته داخلول",
+                },
+
+                new StockTransactionType
+                {
+                    ID = 3,
+                    Name = "له ګدام څخه ایستل",
+                },
+
+                new StockTransactionType
+                {
+                    ID = 4,
+                    Name = "له ګدام څخه انتقال",
+                },
+
+                new StockTransactionType
+                {
+                    ID = 5,
+                    Name = "خرید",
+                },
+
+                new StockTransactionType
+                {
+                    ID = 6,
+                    Name = "خرید تغیر جمع",
+                },
+
+                new StockTransactionType
+                {
+                    ID = 7,
+                    Name = "فروش",
+                },
+
+                new StockTransactionType
+                {
+                    ID = 8,
+                    Name = "فروش واپسي",
+                },
+
+                new StockTransactionType
+                {
+                    ID = 9,
+                    Name = "ضایعات",
+                },
+
+                new StockTransactionType
+                {
+                    ID = 10,
+                    Name = "خرید واپسي"
+                },
+
+                new StockTransactionType
+                {
+                    ID = 11,
+                    Name = "فروش تغیر"
+                },
+                new StockTransactionType
+                {
+                    ID = 12,
+                    Name = "ګدام ته انتقال"
+                },
+                new StockTransactionType
+                {
+                    ID = 13,
+                    Name = "خرید تغیر منفي"
+                }
+            );
+
+
+
+            modelBuilder.Entity<AccountType>().HasData(
+                new AccountType() // done
+                {
+                    ID = 1,
+                    Name = "تجرۍ"
+                },
+                new AccountType() // done
+                {
+                    ID = 2,
+                    Name = "بانک"
+                },
+                new AccountType() // done
+                {
+                    ID = 3,
+                    Name = "پیریدونکی"
+                },
+                new AccountType() // done
+                {
+                    ID = 4,
+                    Name = "عرضه کوونکی"
+                },
+                new AccountType() // done
+                {
+                    ID = 5,
+                    Name = "معامله کوونکی"
+                },
+                new AccountType() // done
+                {
+                    ID = 6,
+                    Name = "عواید"
+                },
+                new AccountType() // done
+                {
+                    ID = 7,
+                    Name = "مصارف"
+                },
+                new AccountType()
+                {
+                    ID = 8,
+                    Name = "شریک"
+                },
+                new AccountType() // done
+                {
+                    ID = 9,
+                    Name = "کارمند"
+                },
+                new AccountType()  // just for walkin accounts
+                {
+                    ID = 10,
+                    Name = "عادي"
+                },
+
+                new AccountType()  // just for walkin accounts
+                {
+                    ID = 11,
+                    Name = "خرید مصرف"
+                }
+            );
+
+
+
+
+            modelBuilder.Entity<JournalTransactionType>().HasData(
+                new JournalTransactionType()
+                {
+                    ID = 1,
+                    TypeName = "اولنی بلانس"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 2,
+                    TypeName = "د اسعارو تبادله"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 3,
+                    TypeName = "نقد جمع"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 4,
+                    TypeName = "نقد منفي"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 5,
+                    TypeName = "فروش"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 6,
+                    TypeName = "خرید"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 7,
+                    TypeName = "خرید تغیر"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 8,
+                    TypeName = "فروش تغیر"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 9,
+                    TypeName = "فروش واپسي"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 10,
+                    TypeName = "خرید واپسي"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 11,
+                    TypeName = "د حسابونو تبادله"
+                },
+
+                new JournalTransactionType()
+                {
+                    ID = 12,
+                    TypeName = "خرید مصرف"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 13,
+                    TypeName = "متفرقه عواید"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 14,
+                    TypeName = "مصارف"
+                }, 
+                new JournalTransactionType()
+                {
+                    ID = 15,
+                    TypeName = "معاش"
+                },
+                new JournalTransactionType()
+                {
+                    ID = 16,
+                    TypeName = "د ونډو وېش"
+                }
+            );
+        }
+
+        public DbSet<User> Users => Set<User>();
+        public DbSet<Role> Roles => Set<Role>();
+        public DbSet<UserRole> UserRoles => Set<UserRole>();
+        public DbSet<UserHistory> UserHistories { get; set; }
+
+        #region Inventory
+        public DbSet<Category> Categories { get; set; } = default!;
+        public DbSet<Unit> Units { get; set; } = default!;
+        public DbSet<WareHouse> WareHouses { get; set; } = default!;
+        public DbSet<Item> Items { get; set; } = default!;
+        public DbSet<UnitConversion> UnitConversion { get; set; } = default!;
+        public DbSet<StockBalance> StockBalances { get; set; } = default!;
+        public DbSet<StockTransactionType> StockTransactionTypes { get; set; } = default!;
+        public DbSet<StockTransactions> StockTransactions { get; set; } = default!;
+        public DbSet<ItemPrice> ItemsPrices { get; set; } = default!;
+        #endregion
+
+        #region Accounting
+        public DbSet<JournalEntry> JournalEntries { get; set; }
+        public DbSet<JournalTransactionType> JournalEntryTransactionTypes { get; set; }
+        public DbSet<MonthlySalery> Salery { get; set; }
+        #endregion
+
+        #region Settings
+        public DbSet<Currency> Currencies { get; set; }
+        public DbSet<CurrencyExchange> CurrencyExchanges { get; set; }
+        #endregion
+
+        #region Account
+        public DbSet<AccountType> AccountTypes { get; set; }
+        public DbSet<Account> Accounts { get; set; }
+        public DbSet<AccountContacts> AccountContacts { get; set; }
+        public DbSet<AccountBalance> AccountBalances { get; set; }
+        #endregion
+
+        #region Shares
+        public DbSet<Share> Shares { get; set; }
+        public DbSet<SharesCalculator> SharesCalculators { get; set; }
+        public DbSet<SharesDivider> SharesDividers { get; set; }
+        #endregion
+
+        #region Purchase
+        public DbSet<Purchase> Purchases { get; set; }
+        public DbSet<PurchaseDetails> PurchaseDetails { get; set; }
+        
+        #endregion
+
+        #region Sales
+        public DbSet<Sales> Sales { get; set; }
+        public DbSet<SaleDetails> SalesDetails { get; set; }
+        #endregion
+
+        #region Settings
+        public DbSet<CompanyInformation> Settings { get; set; }
+        #endregion
+
+        #region Messaging
+        public DbSet<Messages> Messages { get; set; }
+        public DbSet<MessageDetails> MessageDetails { get; set; }
+        #endregion
+    }
+}
