@@ -13,58 +13,12 @@ using NewAccountingSystem.Server.Models.Messaging;
 namespace NewAccountingSystem.Server.Data
 {
     public class ApplicationDbContext(
-        DbContextOptions<ApplicationDbContext> options,
-        IHttpContextAccessor httpContextAccessor) : DbContext(options)
+        DbContextOptions<ApplicationDbContext> options) : DbContext(options)
     {
-        private string CurrentUserId => httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
-        private bool IsAdministrator => httpContextAccessor.HttpContext?.User.IsInRole(SystemRoles.Administrator) == true;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
-
-            // Seed default roles
-            modelBuilder.Entity<Role>().HasData(
-                new Role() { 
-                    Id = "65a02658-9b8d-4505-95af-5edd8634bb35",
-                    ConcurrencyStamp = "085747f8-ab1e-4c43-9d7a-9c3f1b7c8d65",
-                    Name = "Administrator",
-                    NormalizedName = "ADMINISTRATOR",
-                    PashtoName = "مدیر"
-                },
-                new Role()
-                {
-                    Id = "4877847e-e120-4d16-bb07-d37ae91afbf2",
-                    ConcurrencyStamp = "0aad0b13-7d71-4b23-bc8b-bb6c89dfa078",
-                    Name = "Seller",
-                    NormalizedName = "SELLER",
-                    PashtoName = "فروش کوونکی"
-                },
-                new Role()
-                {
-                    Id = "1be9d138-e703-4532-ac94-d6fb3639e96e",
-                    ConcurrencyStamp = "c4f762eb-8c37-48f7-835a-0d3bb4220f87",
-                    Name = "Purchaser",
-                    NormalizedName = "PURCHASER",
-                    PashtoName = "خرید کوونکی"
-                },
-                new Role()
-                {
-                    Id = "e7073afe-407b-44c3-bf9d-b6c53728204a",
-                    ConcurrencyStamp = "d1398197-d8c0-48cf-bc4e-dde4d600a64b",
-                    Name = "Warehouse Man",
-                    NormalizedName = "WAREHOUSE MAN",
-                    PashtoName = "ګدام دار"
-                },
-                new Role()
-                {
-                    Id = "19e49db9-95a7-4e5d-bfcb-e7bd0ff1ad8d",
-                    ConcurrencyStamp = "325efddc-5b32-438e-84b8-dbce6879b8d2",
-                    Name = "Finance Manager",
-                    NormalizedName = "FINANCE MANAGER",
-                    PashtoName = "مالي مدیر"
-                }
-            );
 
                 
             modelBuilder.Entity<StockTransactionType>().HasData(
@@ -294,8 +248,8 @@ namespace NewAccountingSystem.Server.Data
         }
 
         public DbSet<User> Users => Set<User>();
-        public DbSet<Role> Roles => Set<Role>();
-        public DbSet<UserRole> UserRoles => Set<UserRole>();
+        public DbSet<Permission> Permissions => Set<Permission>();
+        public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
         public DbSet<UserHistory> UserHistories { get; set; }
 
         #region Inventory

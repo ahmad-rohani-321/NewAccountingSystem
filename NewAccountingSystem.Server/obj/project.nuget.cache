@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "XTW2Wr2vPIM=",
+  "dgSpecHash": "QGDvo55wZdg=",
   "success": true,
   "projectFilePath": "D:\\Projects\\NewAccountingSystem\\NewAccountingSystem.Server\\NewAccountingSystem.Server.csproj",
   "expectedPackageFiles": [
@@ -8,7 +8,7 @@
     "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\microsoft.aspnetcore.authentication.jwtbearer\\11.0.1\\microsoft.aspnetcore.authentication.jwtbearer.11.0.1.nupkg.sha512",
     "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\microsoft.aspnetcore.openapi\\11.0.1\\microsoft.aspnetcore.openapi.11.0.1.nupkg.sha512",
     "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\microsoft.aspnetcore.spaproxy\\11.0.1\\microsoft.aspnetcore.spaproxy.11.0.1.nupkg.sha512",
-    "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\microsoft.bcl.cryptography\\10.0.2\\microsoft.bcl.cryptography.10.0.2.nupkg.sha512",
+    "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\microsoft.bcl.cryptography\\11.0.1\\microsoft.bcl.cryptography.11.0.1.nupkg.sha512",
     "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\microsoft.build.framework\\18.9.6\\microsoft.build.framework.18.9.6.nupkg.sha512",
     "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\microsoft.codeanalysis.analyzers\\5.9.0-1.26328.17\\microsoft.codeanalysis.analyzers.5.9.0-1.26328.17.nupkg.sha512",
     "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\microsoft.codeanalysis.common\\5.9.0\\microsoft.codeanalysis.common.5.9.0.nupkg.sha512",
@@ -48,18 +48,5 @@
     "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\system.composition.typedparts\\10.0.1\\system.composition.typedparts.10.0.1.nupkg.sha512",
     "C:\\Users\\Ahmad Rohani\\.nuget\\packages\\system.identitymodel.tokens.jwt\\8.19.2\\system.identitymodel.tokens.jwt.8.19.2.nupkg.sha512"
   ],
-  "logs": [
-    {
-      "code": "NU1903",
-      "level": "Warning",
-      "message": "Package 'Microsoft.Bcl.Cryptography' 10.0.2 has a known high severity vulnerability, https://github.com/advisories/GHSA-jhxf-6qff-p2jg",
-      "projectPath": "D:\\Projects\\NewAccountingSystem\\NewAccountingSystem.Server\\NewAccountingSystem.Server.csproj",
-      "warningLevel": 1,
-      "filePath": "D:\\Projects\\NewAccountingSystem\\NewAccountingSystem.Server\\NewAccountingSystem.Server.csproj",
-      "libraryId": "Microsoft.Bcl.Cryptography",
-      "targetGraphs": [
-        "net11.0"
-      ]
-    }
-  ]
+  "logs": []
 }

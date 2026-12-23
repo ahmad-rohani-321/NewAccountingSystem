@@ -152,6 +152,7 @@ D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\New
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\NewAccountingSystem.Server.csproj.CoreCompileInputs.cache
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\NewAccountingSystem.Server.MvcApplicationPartsAssemblyInfo.cs
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\NewAccountingSystem.Server.MvcApplicationPartsAssemblyInfo.cache
+D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\NewAccountingSystem.Server.sourcelink.json
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\rjimswa.dswa.cache.json
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\rjsmrazor.dswa.cache.json
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\rjsmcshtml.dswa.cache.json
@@ -159,7 +160,7 @@ D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\jsm
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\scopedcss\scopedcss.cache
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\scopedcss\bundle\NewAccountingSystem.Server.styles.css
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\compressed\zh20vi9c7d-{0}-tchfgznwy8-tchfgznwy8.gz
-D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\compressed\14nlwkxja1-{0}-hul3bf9jpu-hul3bf9jpu.gz
+D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\compressed\14nlwkxja1-{0}-bf0vq2wz2w-bf0vq2wz2w.gz
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\compressed\bb7309v86h-{0}-v1vy2to33n-v1vy2to33n.gz
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\compressed\rkbf435ppp-{0}-ysew0n4kjn-ysew0n4kjn.gz
 D:\Projects\NewAccountingSystem\NewAccountingSystem.Server\obj\Debug\net11.0\staticwebassets.build.json
