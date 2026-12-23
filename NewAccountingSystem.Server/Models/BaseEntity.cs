@@ -12,6 +12,7 @@ namespace NewAccountingSystem.Server.Models
 
         // user who created the entity
         public string CreatedByUserId { get; set; } = default!;
+        
         [ForeignKey(nameof(CreatedByUserId))]
         public User CreatedByUser { get; set; } = default!;
     }
