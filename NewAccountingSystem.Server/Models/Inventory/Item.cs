@@ -15,11 +15,11 @@ namespace NewAccountingSystem.Server.Models.Inventory
         public int CategoryId { get; set; }
 
         [ForeignKey(nameof(CategoryId))]
-        public Category Category { get; set; }
+        public Category? Category { get; set; }
 
         public int UnitId { get; set; }
         [ForeignKey(nameof(UnitId))]
-        public Unit Unit { get; set; }
+        public Unit? Unit { get; set; }
 
     }
 }

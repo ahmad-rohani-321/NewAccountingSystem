@@ -18,17 +18,17 @@ public class SaleDetails : BaseEntity
     public int UnitConversionID { get; set; }
 
     [ForeignKey(nameof(ItemID))]
-    public Item Item { get; set; }
+    public Item? Item { get; set; }
 
     [ForeignKey(nameof(StockItemId))]
-    public StockBalance StockItem { get; set; }
+    public StockBalance? StockItem { get; set; }
 
     [ForeignKey(nameof(SaleID))]
-    public Sales Sale { get; set; }
+    public Sales? Sale { get; set; }
 
     [ForeignKey(nameof(WarehouseID))]
-    public WareHouse Warehouse { get; set; }
+    public WareHouse? Warehouse { get; set; }
 
     [ForeignKey(nameof(UnitConversionID))]
-    public UnitConversion UnitConversion { get; set; }
+    public UnitConversion? UnitConversion { get; set; }
 }

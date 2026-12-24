@@ -1,0 +1,170 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using NewAccountingSystem.Server.Models.Settings;
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using NewAccountingSystem.Server.Data;
+using NewAccountingSystem.Server.Models;
+using NewAccountingSystem.Server.Models.Identity;
+
+namespace NewAccountingSystem.Server.Controllers;
+
+[ApiController]
+[Route("api/auth")]
+[AutoValidateAntiforgeryToken]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public class AuthController(ApplicationDbContext db, IAntiforgery csrf, IDataProtectionProvider protection) : ControllerBase
+{
+    // Only the password codec is shared with the legacy application.
+    private static readonly Microsoft.AspNetCore.Identity.PasswordHasher<User> Passwords = new();
+
+    [HttpGet("session")]
+    public async Task<IActionResult> Session() => Ok(new
+    {
+        csrfToken = csrf.GetAndStoreTokens(HttpContext).RequestToken,
+        setupRequired = !await db.Users.AnyAsync(),
+        companyRequired = User.IsInRole(nameof(UserType.SuperAdmin)) && !await db.CompanyInformations.AnyAsync(),
+        userName = User.Identity?.Name,
+        role = User.FindFirstValue(ClaimTypes.Role)
+    });
+
+    public record CompanyRequest(
+        [Required, MaxLength(200)] string Name,
+        [MaxLength(500)] string? Address,
+        [MaxLength(40)] string? FirstPhone,
+        [MaxLength(40)] string? SecondPhone,
+        [MaxLength(254), EmailAddress] string? Email,
+        IFormFile? Logo);
+
+    [Authorize(Roles = nameof(UserType.SuperAdmin))]
+    [HttpPost("company")]
+    [RequestSizeLimit(1_100_000)]
+    public async Task<IActionResult> CreateCompany([FromForm] CompanyRequest request)
+    {
+        var logo = string.Empty;
+        if (request.Logo is { } file)
+        {
+            if (file.Length is 0 or > 1_048_576) return BadRequest();
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer);
+            var bytes = buffer.ToArray();
+            var type = bytes switch
+            {
+                [137, 80, 78, 71, 13, 10, 26, 10, ..] => "image/png",
+                [255, 216, 255, ..] => "image/jpeg",
+                _ => null
+            };
+            if (type is null) return BadRequest();
+            logo = $"data:{type};base64,{Convert.ToBase64String(bytes)}";
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (await db.CompanyInformations.AnyAsync()) return Conflict();
+        db.CompanyInformations.Add(new CompanyInformation
+        {
+            Name = request.Name.Trim(),
+            Address = request.Address?.Trim() ?? string.Empty,
+            FirstPhone = request.FirstPhone?.Trim() ?? string.Empty,
+            SecondPhone = request.SecondPhone?.Trim() ?? string.Empty,
+            Email = request.Email?.Trim() ?? string.Empty,
+            Logo = logo,
+            CreatedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)!,
+            CreationDate = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return NoContent();
+    }
+
+    public record LoginRequest(string UserName, string Password, bool RememberMe = false);
+
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(LoginRequest request)
+    {
+        if (!await db.Users.AnyAsync()) return Conflict();
+        var user = await db.Users.SingleOrDefaultAsync(u =>
+            EF.Functions.Collate(u.UserName!, "NOCASE") == request.UserName);
+        if (user is { IsActive: false }) return Unauthorized(new { message = "This account is inactive." });
+        if (user?.PasswordHash is null || Passwords.VerifyHashedPassword(user, user.PasswordHash, request.Password)
+            == Microsoft.AspNetCore.Identity.PasswordVerificationResult.Failed)
+            return Unauthorized(new { message = "Incorrect username or password." });
+
+        db.UserHistories.Add(new UserHistory
+        {
+            CreatedByUserId = user.Id,
+            CreationDate = DateTime.UtcNow,
+            ModelName = "سیسټم ته ننوتل",
+            Details = "یوزر سیسټم ته داخل سو."
+        });
+        await db.SaveChangesAsync();
+        return await StartSession(user, request.RememberMe);
+    }
+
+    public record SetupRequest(
+        string FirstName,
+        string LastName, string UserName, string Email,
+        string Password, string ConfirmPassword, string RecoveryCode);
+
+    [HttpPost("setup")]
+    public async Task<IActionResult> Setup(SetupRequest request)
+    {
+        if (new[] { request.FirstName, request.LastName, request.UserName }
+            .Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 100) ||
+            !Regex.IsMatch(request.UserName.Trim(), @"\A[a-zA-Z0-9._@+-]+\z") ||
+            request.Email.Length > 254 || !new EmailAddressAttribute().IsValid(request.Email.Trim()) ||
+            !Regex.IsMatch(request.RecoveryCode, @"\A[0-9]{6,10}\z"))
+            return BadRequest(new { message = "Check your name, username, email and 6–10 digit recovery code." });
+        var password = request.Password;
+        if (password != request.ConfirmPassword)
+            return BadRequest(new { message = "Passwords must match." });
+        if (password.Length is < 6 or > 128 || !password.Any(char.IsAsciiLetterUpper) ||
+            !password.Any(char.IsAsciiLetterLower) || !password.Any(char.IsAsciiDigit) ||
+            password.All(char.IsAsciiLetterOrDigit))
+            return BadRequest(new { message = "Use 6–128 characters with uppercase, lowercase, a number and a symbol." });
+
+        // SQLite takes the write lock before the first-user check.
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (await db.Users.AnyAsync()) return Conflict();
+        var user = new User
+        {
+            FirstName = request.FirstName.Trim(), LastName = request.LastName.Trim(),
+            UserName = request.UserName.Trim(), Email = request.Email.Trim(),
+            UserType = UserType.SuperAdmin, IsActive = true
+        };
+        user.PasswordHash = Passwords.HashPassword(user, password);
+        user.RecoveryCode = "protected:" + protection.CreateProtector("AccountingSystem.RecoveryCode", user.Id)
+            .Protect(request.RecoveryCode);
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return await StartSession(user, false);
+    }
+
+    private async Task<IActionResult> StartSession(User user, bool persistent)
+    {
+        const string scheme = CookieAuthenticationDefaults.AuthenticationScheme;
+        var identity = new ClaimsIdentity(new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.Id),
+            new Claim(ClaimTypes.Name, user.UserName!),
+            new Claim(ClaimTypes.Role, user.UserType.ToString())
+        }, scheme);
+        await HttpContext.SignInAsync(scheme, new ClaimsPrincipal(identity),
+            new AuthenticationProperties { IsPersistent = persistent });
+        return NoContent();
+    }
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return NoContent();
+    }
+}
+

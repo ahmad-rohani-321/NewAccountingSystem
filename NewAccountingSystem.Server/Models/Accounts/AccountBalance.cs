@@ -10,8 +10,8 @@ public class AccountBalance : BaseEntity
 
     public int CurrencyID { get; set; }
     [ForeignKey(nameof(CurrencyID))]
-    public Currency Currency { get; set; }
+    public Currency? Currency { get; set; }
     public int AccountID { get; set; }
     [ForeignKey(nameof(AccountID))]
-    public Account Account { get; set; }
+    public Account? Account { get; set; }
 }

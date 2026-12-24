@@ -13,15 +13,16 @@ public class UnitConversion : BaseEntity
     public decimal ExchangedAmount { get; set; }
 
 
-    public string Remarks { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? Remarks { get; set; }
 
     [ForeignKey(nameof(ItemID))]
-    public Item Item { get; set; }
+    public Item? Item { get; set; }
 
     // Navigation properties
     [ForeignKey(nameof(MainUnitId))]
-    public Unit MainUnit { get; set; }
+    public Unit? MainUnit { get; set; }
 
     [ForeignKey(nameof(SubUnitID))]
-    public Unit SubUnit { get; set; }
+    public Unit? SubUnit { get; set; }
 }

@@ -21,8 +21,9 @@ public class SharesCalculator : BaseEntity
     public decimal DividableAmount { get; set; }
 
     public int MainCurrencyId { get; set; }
-    public string Remarks { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? Remarks { get; set; }
 
     [ForeignKey(nameof(MainCurrencyId))]
-    public Currency MainCurrency { get; set; }
+    public Currency? MainCurrency { get; set; }
 }

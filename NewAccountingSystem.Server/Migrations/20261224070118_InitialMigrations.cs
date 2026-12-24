@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace NewAccountingSystem.Server.Migrations;
 
 /// <inheritdoc />
-public partial class _20261224050948_InitialMigration : Migration
+public partial class _20261224070118_InitialMigrations : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -49,6 +49,18 @@ public partial class _20261224050948_InitialMigration : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_Permissions", x => x.Id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "Settings",
+            columns: table => new
+            {
+                Key = table.Column<string>(type: "TEXT", nullable: false),
+                Value = table.Column<string>(type: "TEXT", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_Settings", x => x.Key);
             });
 
         migrationBuilder.CreateTable(
@@ -138,6 +150,32 @@ public partial class _20261224050948_InitialMigration : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "CompanyInformations",
+            columns: table => new
+            {
+                ID = table.Column<int>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                Name = table.Column<string>(type: "TEXT", nullable: false),
+                Address = table.Column<string>(type: "TEXT", nullable: false),
+                FirstPhone = table.Column<string>(type: "TEXT", nullable: false),
+                SecondPhone = table.Column<string>(type: "TEXT", nullable: false),
+                Email = table.Column<string>(type: "TEXT", nullable: false),
+                Logo = table.Column<string>(type: "TEXT", nullable: false),
+                CreationDate = table.Column<DateTime>(type: "TEXT", nullable: false),
+                CreatedByUserId = table.Column<string>(type: "TEXT", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_CompanyInformations", x => x.ID);
+                table.ForeignKey(
+                    name: "FK_CompanyInformations_Users_CreatedByUserId",
+                    column: x => x.CreatedByUserId,
+                    principalTable: "Users",
+                    principalColumn: "Id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "Currencies",
             columns: table => new
             {
@@ -183,32 +221,6 @@ public partial class _20261224050948_InitialMigration : Migration
                 table.ForeignKey(
                     name: "FK_Messages_Users_ToUser",
                     column: x => x.ToUser,
-                    principalTable: "Users",
-                    principalColumn: "Id",
-                    onDelete: ReferentialAction.Cascade);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "Settings",
-            columns: table => new
-            {
-                ID = table.Column<int>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                Name = table.Column<string>(type: "TEXT", nullable: false),
-                Address = table.Column<string>(type: "TEXT", nullable: false),
-                FirstPhone = table.Column<string>(type: "TEXT", nullable: false),
-                SecondPhone = table.Column<string>(type: "TEXT", nullable: false),
-                Email = table.Column<string>(type: "TEXT", nullable: false),
-                Logo = table.Column<string>(type: "TEXT", nullable: false),
-                CreationDate = table.Column<DateTime>(type: "TEXT", nullable: false),
-                CreatedByUserId = table.Column<string>(type: "TEXT", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_Settings", x => x.ID);
-                table.ForeignKey(
-                    name: "FK_Settings_Users_CreatedByUserId",
-                    column: x => x.CreatedByUserId,
                     principalTable: "Users",
                     principalColumn: "Id",
                     onDelete: ReferentialAction.Cascade);
@@ -1133,6 +1145,11 @@ public partial class _20261224050948_InitialMigration : Migration
             column: "CreatedByUserId");
 
         migrationBuilder.CreateIndex(
+            name: "IX_CompanyInformations_CreatedByUserId",
+            table: "CompanyInformations",
+            column: "CreatedByUserId");
+
+        migrationBuilder.CreateIndex(
             name: "IX_Currencies_CreatedByUserId",
             table: "Currencies",
             column: "CreatedByUserId");
@@ -1313,11 +1330,6 @@ public partial class _20261224050948_InitialMigration : Migration
             column: "WarehouseID");
 
         migrationBuilder.CreateIndex(
-            name: "IX_Settings_CreatedByUserId",
-            table: "Settings",
-            column: "CreatedByUserId");
-
-        migrationBuilder.CreateIndex(
             name: "IX_Shares_AccountId",
             table: "Shares",
             column: "AccountId");
@@ -1448,6 +1460,9 @@ public partial class _20261224050948_InitialMigration : Migration
     {
         migrationBuilder.DropTable(
             name: "AccountContacts");
+
+        migrationBuilder.DropTable(
+            name: "CompanyInformations");
 
         migrationBuilder.DropTable(
             name: "CurrencyExchanges");

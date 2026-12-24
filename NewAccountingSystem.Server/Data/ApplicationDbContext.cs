@@ -250,7 +250,8 @@ namespace NewAccountingSystem.Server.Data
         public DbSet<User> Users => Set<User>();
         public DbSet<Permission> Permissions => Set<Permission>();
         public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
-        public DbSet<UserHistory> UserHistories { get; set; }
+        public DbSet<UserHistory> UserHistories => Set<UserHistory>();
+        public DbSet<Settings> Settings => Set<Settings>();
 
         #region Inventory
         public DbSet<Category> Categories { get; set; } = default!;
@@ -300,7 +301,7 @@ namespace NewAccountingSystem.Server.Data
         #endregion
 
         #region Settings
-        public DbSet<CompanyInformation> Settings { get; set; }
+        public DbSet<CompanyInformation> CompanyInformations { get; set; }
         #endregion
 
         #region Messaging

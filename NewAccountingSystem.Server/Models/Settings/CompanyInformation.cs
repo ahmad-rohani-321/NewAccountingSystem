@@ -5,11 +5,17 @@ namespace NewAccountingSystem.Server.Models.Settings;
 
 public class CompanyInformation : BaseEntity
 {
-    public string Name { get; set; }
-    public string Address { get; set; }
-    public string FirstPhone { get; set; }
-    public string SecondPhone { get; set; }
-    public string Email { get; set; }
-    public string Logo { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? Name { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? Address { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? FirstPhone { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? SecondPhone { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? Email { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? Logo { get; set; }
 
 }

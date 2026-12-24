@@ -12,8 +12,8 @@ public class CurrencyExchange : BaseEntity
     public decimal CurrencyExchangeRate { get; set; }
 
     [ForeignKey(nameof(MainCurrencyID))]
-    public Currency MainCurrency { get; set; }
+    public Currency? MainCurrency { get; set; }
 
     [ForeignKey(nameof(SubCurrencyID))]
-    public Currency SubCurrency { get; set; }
+    public Currency? SubCurrency { get; set; }
 }

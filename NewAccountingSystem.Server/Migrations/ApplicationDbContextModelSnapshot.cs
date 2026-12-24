@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224050948_InitialMigration";
+    public override string LastMigrationId => "20261224070118_InitialMigrations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1226,7 +1226,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CreatedByUserId");
 
-                b.ToTable("Settings");
+                b.ToTable("CompanyInformations");
             });
 
         modelBuilder.Entity("NewAccountingSystem.Server.Models.Settings.Currency", b =>
@@ -1300,6 +1300,19 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SubCurrencyID");
 
                 b.ToTable("CurrencyExchanges");
+            });
+
+        modelBuilder.Entity("NewAccountingSystem.Server.Models.Settings.Settings", b =>
+            {
+                b.Property<string>("Key")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Value")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Key");
+
+                b.ToTable("Settings");
             });
 
         modelBuilder.Entity("NewAccountingSystem.Server.Models.Shares.Share", b =>

@@ -11,8 +11,8 @@ using NewAccountingSystem.Server.Data;
 namespace NewAccountingSystem.Server.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261224050948_InitialMigration")]
-partial class _20261224050948_InitialMigration
+[Migration("20261224070118_InitialMigrations")]
+partial class _20261224070118_InitialMigrations
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1224,7 +1224,7 @@ partial class _20261224050948_InitialMigration
 
                 b.HasIndex("CreatedByUserId");
 
-                b.ToTable("Settings");
+                b.ToTable("CompanyInformations");
             });
 
         modelBuilder.Entity("NewAccountingSystem.Server.Models.Settings.Currency", b =>
@@ -1298,6 +1298,19 @@ partial class _20261224050948_InitialMigration
                 b.HasIndex("SubCurrencyID");
 
                 b.ToTable("CurrencyExchanges");
+            });
+
+        modelBuilder.Entity("NewAccountingSystem.Server.Models.Settings.Settings", b =>
+            {
+                b.Property<string>("Key")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Value")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Key");
+
+                b.ToTable("Settings");
             });
 
         modelBuilder.Entity("NewAccountingSystem.Server.Models.Shares.Share", b =>

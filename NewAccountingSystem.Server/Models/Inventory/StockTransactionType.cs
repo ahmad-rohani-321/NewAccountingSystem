@@ -9,5 +9,6 @@ public class StockTransactionType
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.None)]
     public int ID { get; set; }
-    public string Name { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? Name { get; set; }
 }

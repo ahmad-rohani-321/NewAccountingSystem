@@ -11,18 +11,19 @@ public class SharesDivider : BaseEntity
     public decimal ShareAmount { get; set; }
     public decimal Weight { get; set; }
     public decimal Percentage { get; set; }
-    public string Remarks { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? Remarks { get; set; }
 
     public int AccountId { get; set; }
     [ForeignKey(nameof(AccountId))]
-    public Account Account { get; set; }
+    public Account? Account { get; set; }
 
     public int? ShareId { get; set; }
 
     public int CurrencyId { get; set; }
     [ForeignKey(nameof(CurrencyId))]
-    public Currency Currency { get; set; }
+    public Currency? Currency { get; set; }
     public int SharesCalculatorID { get; set; }
     [ForeignKey(nameof(SharesCalculatorID))]
-    public SharesCalculator SharesCalculator { get; set; }
+    public SharesCalculator? SharesCalculator { get; set; }
 }

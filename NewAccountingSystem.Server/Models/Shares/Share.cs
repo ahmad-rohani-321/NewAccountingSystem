@@ -9,12 +9,13 @@ public class Share : BaseEntity
     public int AccountId { get; set; }
     public int CurrencyId { get; set; }
     public decimal Amount { get; set; }
-    public string Remarks { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? Remarks { get; set; }
 
     [ForeignKey(nameof(AccountId))]
-    public Account Account { get; set; }
+    public Account? Account { get; set; }
 
 
     [ForeignKey(nameof(CurrencyId))]
-    public Currency Currency { get; set; }
+    public Currency? Currency { get; set; }
 }

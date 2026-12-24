@@ -1,7 +1,15 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @theme static {
+  --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
   --color-teal-600: #0D9488;
   --color-teal-400: #2DD4BF;
   --color-zinc-50: #FAFAFA;

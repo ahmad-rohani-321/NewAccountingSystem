@@ -8,8 +8,9 @@ public class MessageDetails : BaseEntity
     public int? MessageId { get; set; }
 
     [ForeignKey(nameof(MessageId))]
-    public Messages Message { get; set; }
-    public string MessageText { get; set; }
+    public Messages? Message { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? MessageText { get; set; }
     public bool IsRead { get; set; }
     public MessageTypes MessageType { get; set; }
 }

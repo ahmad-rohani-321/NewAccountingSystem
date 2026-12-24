@@ -9,5 +9,6 @@ public class JournalTransactionType
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.None)]
     public int ID { get; set; }
-    public string TypeName { get; set; }
+    [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+    public string? TypeName { get; set; }
 }

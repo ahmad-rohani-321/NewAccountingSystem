@@ -11,18 +11,19 @@ namespace NewAccountingSystem.Server.Models.Purchase
         public decimal PerPrice { get; set; }
         public decimal TotalPrice { get; set; }
         public int WarehouseID { get; set; }
-        public string Remarks { get; set; }
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string? Remarks { get; set; }
         public int UnitConversionID { get; set; }
 
         [ForeignKey(nameof(ItemID))]
-        public Item Item { get; set; }
+        public Item? Item { get; set; }
         [ForeignKey(nameof(PurchaseID))]
-        public Purchase Purchase { get; set; }
+        public Purchase? Purchase { get; set; }
 
         [ForeignKey(nameof(WarehouseID))]
-        public WareHouse Warehouse { get; set; }
+        public WareHouse? Warehouse { get; set; }
 
         [ForeignKey(nameof(UnitConversionID))]
-        public UnitConversion UnitConversion { get; set; }
+        public UnitConversion? UnitConversion { get; set; }
     }
 }
