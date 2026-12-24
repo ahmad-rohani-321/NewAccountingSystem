@@ -1,15 +1,9 @@
 ﻿<script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive } from 'vue'
+import { language, languages } from './preferences'
 
 const props = defineProps({ busy: Boolean, failed: Boolean })
 const emit = defineEmits(['save', 'logout'])
-const languages = [
-  { label: 'English', value: 'en' },
-  { label: 'پښتو', value: 'ps' },
-  { label: 'دری', value: 'fa' },
-]
-const preferred = navigator.language.split('-')[0]
-const language = ref(languages.some(item => item.value === preferred) ? preferred : 'en')
 const labels = {
   en: {
     title: 'Company information', name: 'Company name', address: 'Address',
@@ -60,7 +54,7 @@ function save() {
     <UPageCard variant="naked" icon="i-lucide-building-2" :title="t.title" />
     <UFormField v-for="field in fields" :key="field.name" :name="field.name"
       :label="t[field.name]" :required="field.name === 'name'">
-      <UInput v-model="state[field.name]" v-bind="field" class="w-full" :required="field.name === 'name'" />
+      <UInput v-model="state[field.name]" v-bind="field" dir="auto" class="w-full" :required="field.name === 'name'" />
     </UFormField>
     <UFormField name="logo" :label="t.logo" :error="invalidLogo ? t.choose : undefined">
       <UFileUpload v-model="state.logo" accept="image/png,image/jpeg" :label="t.choose" class="min-h-24" />
@@ -70,3 +64,4 @@ function save() {
     <UButton type="button" block variant="ghost" color="neutral" :disabled="busy" :label="t.logout" @click="emit('logout')" />
   </UForm>
 </template>
+

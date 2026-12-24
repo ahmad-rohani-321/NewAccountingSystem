@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace NewAccountingSystem.Server.Migrations;
 
 /// <inheritdoc />
-public partial class _20261224070118_InitialMigrations : Migration
+public partial class _20261224084351_InitialMigration : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -1082,6 +1082,18 @@ public partial class _20261224070118_InitialMigrations : Migration
                 { 14, "مصارف" },
                 { 15, "معاش" },
                 { 16, "د ونډو وېش" }
+            });
+
+        migrationBuilder.InsertData(
+            table: "Settings",
+            columns: new[] { "Key", "Value" },
+            values: new object[,]
+            {
+                { "InvoiceDate", "GREG" },
+                { "InvoiceLanguage", "En" },
+                { "SaleInvoicePrintPageType", "A4" },
+                { "SystemDate", "GREG" },
+                { "SystemLanguage", "En" }
             });
 
         migrationBuilder.InsertData(

@@ -19,8 +19,35 @@ namespace NewAccountingSystem.Server.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            
+            modelBuilder.Entity<Settings>().HasData(
+                new Settings
+                {
+                    Key = "SystemLanguage",
+                    Value = "En" // En for English, Ps for Pashto, Dr for Dari
+                }, 
+                new Settings
+                {
+                    Key = "InvoiceLanguage",
+                    Value = "En" // En for English, Ps for Pashto, Dr for Dari
+                }, 
+                new Settings
+                {
+                    Key = "SystemDate",
+                    Value = "GREG" // GREG for Gregorian, HJ for Hijri
+                }, 
+                new Settings
+                {
+                    Key = "InvoiceDate",
+                    Value = "GREG" // GREG for Gregorian, HJ for Hijri
+                }, 
+                new Settings
+                {
+                    Key = "SaleInvoicePrintPageType",
+                    Value = "A4" // A4 for A4, Thermal
+                }
+            );
 
-                
             modelBuilder.Entity<StockTransactionType>().HasData(
                 new StockTransactionType
                 {
@@ -98,8 +125,6 @@ namespace NewAccountingSystem.Server.Data
                 }
             );
 
-
-
             modelBuilder.Entity<AccountType>().HasData(
                 new AccountType() // done
                 {
@@ -158,9 +183,6 @@ namespace NewAccountingSystem.Server.Data
                     Name = "خرید مصرف"
                 }
             );
-
-
-
 
             modelBuilder.Entity<JournalTransactionType>().HasData(
                 new JournalTransactionType()

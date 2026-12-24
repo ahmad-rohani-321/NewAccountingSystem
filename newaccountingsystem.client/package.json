@@ -4,16 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
+    "dev": "nuxt dev",
+    "build": "nuxt generate",
+    "preview": "nuxt preview",
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.168",
+    "@internationalized/date": "^3.12.4",
     "@nuxt/ui": "^4.13.3",
+    "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.47"
   },

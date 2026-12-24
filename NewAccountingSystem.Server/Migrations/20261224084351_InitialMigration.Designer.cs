@@ -11,8 +11,8 @@ using NewAccountingSystem.Server.Data;
 namespace NewAccountingSystem.Server.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261224070118_InitialMigrations")]
-partial class _20261224070118_InitialMigrations
+[Migration("20261224084351_InitialMigration")]
+partial class _20261224084351_InitialMigration
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1311,6 +1311,33 @@ partial class _20261224070118_InitialMigrations
                 b.HasKey("Key");
 
                 b.ToTable("Settings");
+
+                b.HasData(
+                    new
+                    {
+                        Key = "SystemLanguage",
+                        Value = "En"
+                    },
+                    new
+                    {
+                        Key = "InvoiceLanguage",
+                        Value = "En"
+                    },
+                    new
+                    {
+                        Key = "SystemDate",
+                        Value = "GREG"
+                    },
+                    new
+                    {
+                        Key = "InvoiceDate",
+                        Value = "GREG"
+                    },
+                    new
+                    {
+                        Key = "SaleInvoicePrintPageType",
+                        Value = "A4"
+                    });
             });
 
         modelBuilder.Entity("NewAccountingSystem.Server.Models.Shares.Share", b =>

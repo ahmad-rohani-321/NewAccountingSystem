@@ -19,20 +19,84 @@ namespace NewAccountingSystem.Server.Controllers;
 [Route("api/auth")]
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class AuthController(ApplicationDbContext db, IAntiforgery csrf, IDataProtectionProvider protection) : ControllerBase
+public class AuthController(ApplicationDbContext db, PanelAccess access, IAntiforgery csrf, IDataProtectionProvider protection) : ControllerBase
 {
     // Only the password codec is shared with the legacy application.
     private static readonly Microsoft.AspNetCore.Identity.PasswordHasher<User> Passwords = new();
 
+    private const string Completed = "InitialSettingsCompleted";
+
+    public record SetupSettings(
+        [Required, RegularExpression("En|Ps|Dr")] string SystemLanguage,
+        [Required, RegularExpression("En|Ps|Dr")] string InvoiceLanguage,
+        [Required, RegularExpression("GREG|HJ")] string SystemDate,
+        [Required, RegularExpression("GREG|HJ")] string InvoiceDate,
+        [Required, RegularExpression("A4|A5|Thermal")] string SaleInvoicePrintPageType);
+
+    private static readonly string[] SetupKeys = [
+        nameof(SetupSettings.SystemLanguage), nameof(SetupSettings.InvoiceLanguage),
+        nameof(SetupSettings.SystemDate), nameof(SetupSettings.InvoiceDate),
+        nameof(SetupSettings.SaleInvoicePrintPageType), Completed
+    ];
+
     [HttpGet("session")]
-    public async Task<IActionResult> Session() => Ok(new
+    public async Task<IActionResult> Session()
     {
-        csrfToken = csrf.GetAndStoreTokens(HttpContext).RequestToken,
-        setupRequired = !await db.Users.AnyAsync(),
-        companyRequired = User.IsInRole(nameof(UserType.SuperAdmin)) && !await db.CompanyInformations.AnyAsync(),
-        userName = User.Identity?.Name,
-        role = User.FindFirstValue(ClaimTypes.Role)
-    });
+        var admin = User.IsInRole(nameof(UserType.SuperAdmin));
+        var companyRequired = admin && !await db.CompanyInformations.AnyAsync();
+        var canReadSettings = admin || (User.Identity?.IsAuthenticated == true && (await access.For(User)).Contains("settings"));
+        var settings = !companyRequired
+            ? await db.Settings.Where(x => (canReadSettings ? SetupKeys.Contains(x.Key!) : x.Key == "SystemLanguage" || x.Key == "SystemDate"))
+                .ToDictionaryAsync(x => x.Key!, x => x.Value)
+            : null;
+
+        return Ok(new
+        {
+            csrfToken = csrf.GetAndStoreTokens(HttpContext).RequestToken,
+            setupRequired = !await db.Users.AnyAsync(),
+            companyRequired,
+            settingsRequired = admin && !companyRequired && settings?.GetValueOrDefault(Completed) != "true",
+            systemLanguage = settings?.GetValueOrDefault("SystemLanguage") ?? "En",
+            systemDate = settings?.GetValueOrDefault("SystemDate") ?? "GREG",
+            settings = !canReadSettings || settings == null ? null : new SetupSettings(
+                settings.GetValueOrDefault(nameof(SetupSettings.SystemLanguage)) ?? "En",
+                settings.GetValueOrDefault(nameof(SetupSettings.InvoiceLanguage)) ?? "En",
+                settings.GetValueOrDefault(nameof(SetupSettings.SystemDate)) ?? "GREG",
+                settings.GetValueOrDefault(nameof(SetupSettings.InvoiceDate)) ?? "GREG",
+                settings.GetValueOrDefault(nameof(SetupSettings.SaleInvoicePrintPageType)) ?? "A4"),
+            userName = User.Identity?.Name,
+            role = User.FindFirstValue(ClaimTypes.Role)
+        });
+    }
+
+    [Authorize]
+    [HttpPost("settings")]
+    public async Task<IActionResult> SaveSettings(SetupSettings request, [FromQuery] bool edit = false)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        if (!await db.CompanyInformations.AnyAsync()) return Conflict();
+        var rows = await db.Settings.Where(x => SetupKeys.Contains(x.Key!)).ToDictionaryAsync(x => x.Key!);
+        var rights = await access.For(User);
+        if (!rights.Contains("settings") || !rights.Contains("editSettings")) return Forbid();
+        if ((rows.GetValueOrDefault(Completed)?.Value == "true") != edit) return Conflict();
+        if (!edit && !User.IsInRole(nameof(UserType.SuperAdmin))) return Forbid();
+
+        void Set(string key, string value)
+        {
+            if (rows.TryGetValue(key, out var row)) row.Value = value;
+            else db.Settings.Add(new Settings { Key = key, Value = value });
+        }
+
+        Set(nameof(request.SystemLanguage), request.SystemLanguage);
+        Set(nameof(request.InvoiceLanguage), request.InvoiceLanguage);
+        Set(nameof(request.SystemDate), request.SystemDate);
+        Set(nameof(request.InvoiceDate), request.InvoiceDate);
+        Set(nameof(request.SaleInvoicePrintPageType), request.SaleInvoicePrintPageType);
+        Set(Completed, "true");
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return NoContent();
+    }
 
     public record CompanyRequest(
         [Required, MaxLength(200)] string Name,
@@ -167,4 +231,6 @@ public class AuthController(ApplicationDbContext db, IAntiforgery csrf, IDataPro
         return NoContent();
     }
 }
+
+
 

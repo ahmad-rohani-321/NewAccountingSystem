@@ -1,0 +1,205 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using NewAccountingSystem.Server.Data;
+using NewAccountingSystem.Server.Models;
+using NewAccountingSystem.Server.Models.Identity;
+
+namespace NewAccountingSystem.Server.Controllers;
+
+[ApiController, Authorize, AutoValidateAntiforgeryToken]
+[Route("api/panel")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public class PanelController(ApplicationDbContext db, PanelAccess access) : ControllerBase
+{
+    private string Actor => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private bool Super => User.IsInRole(nameof(UserType.SuperAdmin));
+
+    [HttpGet("logo")]
+    public async Task<IActionResult> Logo()
+    {
+        var logo = await db.CompanyInformations.Select(c => c.Logo).FirstOrDefaultAsync();
+        if (string.IsNullOrEmpty(logo)) return NotFound();
+        var type = logo.Split(',', 2)[0] switch
+        {
+            "data:image/png;base64" => "image/png",
+            "data:image/jpeg;base64" => "image/jpeg",
+            _ => null
+        };
+        if (type is null) return NotFound();
+        try { return File(Convert.FromBase64String(logo[(logo.IndexOf(',') + 1)..]), type); }
+        catch (FormatException) { return NotFound(); }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Overview()
+    {
+        var brand = await db.CompanyInformations.Select(c => new { c.Name,
+            HasLogo = c.Logo != null && (c.Logo.StartsWith("data:image/png;base64,") || c.Logo.StartsWith("data:image/jpeg;base64,")) })
+            .FirstOrDefaultAsync();
+        var company = brand?.Name;
+        if (company == null || !await db.Settings.AnyAsync(s => s.Key == "InitialSettingsCompleted" && s.Value == "true"))
+            return Conflict();
+
+        var grants = await access.For(User);
+        var counts = new Dictionary<string, int>();
+        async Task Count(string key, IQueryable<object> query)
+        {
+            if (grants.Contains(key)) counts[key] = await query.CountAsync();
+        }
+        bool all = grants.Contains("allRecords");
+        await Count("sales", db.Sales.Where(x => all || x.CreatedByUserId == Actor));
+        await Count("purchases", db.Purchases.Where(x => all || x.CreatedByUserId == Actor));
+        await Count("items", db.Items);
+        await Count("accounts", db.Accounts);
+        await Count("stock", db.StockBalances);
+        await Count("warehouses", db.WareHouses);
+        await Count("journal", db.JournalEntries.Where(x => all || x.CreatedByUserId == Actor));
+        await Count("users", db.Users);
+        await Count("activity", db.UserHistories.Where(x => all || x.CreatedByUserId == Actor));
+        return Ok(new
+        {
+            company, hasLogo = brand!.HasLogo, grants, counts, actor = Actor,
+            profile = await db.Users.Where(u => u.Id == Actor)
+                .Select(u => new { name = u.FirstName + " " + u.LastName, u.Email }).SingleAsync(),
+            unread = grants.Contains("messages")
+                ? await db.MessageDetails.CountAsync(m => m.Message!.ToUser == Actor && m.CreatedByUserId != Actor && !m.IsRead)
+                : 0,
+            categories = PanelAccess.Catalog.Where(p => grants.Contains(p.Key))
+                .GroupBy(p => p.Value).Select(g => new { name = g.Key.ToString(), keys = g.Select(p => p.Key) }),
+            roles = Enum.GetValues<UserType>().Where(x => x != UserType.SuperAdmin && (Super || x != UserType.Admin))
+                .Select(x => x.ToString())
+        });
+    }
+
+    [HttpGet("records/{section}")]
+    public async Task<IActionResult> Records(string section, [FromQuery] int page = 1, [FromQuery] string? search = null)
+    {
+        var grants = await access.For(User);
+        if (!grants.Contains(section)) return Forbid();
+        if (page is < 1 or > 1000000 || search?.Length > 120) return BadRequest();
+        var term = search?.Trim().ToLowerInvariant() ?? "";
+        bool all = grants.Contains("allRecords");
+        async Task<IActionResult> List<T>(IQueryable<T> query)
+        {
+            const int size = 15;
+            return Ok(new { total = await query.CountAsync(), rows = await query.Skip((page - 1) * size).Take(size).ToListAsync() });
+        }
+        if (section == "users")
+        {
+            const int size = 15;
+            var users = db.Users.AsNoTracking().Where(u =>
+                (u.FirstName + " " + u.LastName + " " + u.UserName).ToLower().Contains(term));
+            var editable = grants.Contains("assign") || grants.Contains("editUser");
+            var outside = editable && !Super ? await access.OutsideScope(grants) : [];
+            var rows = await users.OrderBy(u => u.UserName).ThenBy(u => u.Id)
+                .Skip((page - 1) * size).Take(size)
+                .Select(u => new { u.Id, name = u.FirstName + " " + u.LastName, u.UserName,
+                    role = u.UserType.ToString(), u.IsActive,
+                    canEdit = editable && u.Id != Actor && u.UserType != UserType.SuperAdmin
+                        && (Super || u.UserType != UserType.Admin) && !outside.Contains(u.Id) })
+                .ToListAsync();
+            return Ok(new { total = await users.CountAsync(), rows });
+        }
+        return section switch
+        {
+            "messages" => await List(db.MessageDetails.Where(m => m.Message!.ToUser == Actor && m.CreatedByUserId != Actor &&
+                    (m.CreatedByUser.UserName + " " + m.MessageText).ToLower().Contains(term))
+                .OrderByDescending(m => m.ID).Select(m => new { date = m.CreationDate,
+                    userName = m.CreatedByUser.UserName, message = m.MessageText })),
+            "items" => await List(db.Items.Where(x => (x.NativeName + " " + x.SKU + " " + x.AliasName).ToLower().Contains(term))
+                .OrderByDescending(x => x.ID).Select(x => new { name = x.NativeName, sku = x.SKU, category = x.Category!.Name, x.MinimumQuantity, x.IsActive })),
+            "warehouses" => await List(db.WareHouses.Where(x => x.Name.ToLower().Contains(term))
+                .OrderBy(x => x.Name).ThenBy(x => x.ID).Select(x => new { x.Name, x.Description, x.IsActive })),
+            "stock" => await List(db.StockBalances.Where(x => (x.Item!.NativeName + " " + x.Warehouse!.Name + " " + x.Item.SKU).ToLower().Contains(term))
+                .OrderByDescending(x => x.ID).Select(x => new { name = x.Item!.NativeName, sku = x.Item.SKU, warehouse = x.Warehouse!.Name, x.Quantity })),
+            "accounts" => await List(db.Accounts.Where(x => (x.Name + " " + x.Code).ToLower().Contains(term))
+                .OrderByDescending(x => x.ID).Select(x => new { x.Name, x.Code, x.IsActive, date = x.CreationDate })),
+            "journal" => await List(db.JournalEntries.Where(x => (all || x.CreatedByUserId == Actor) &&
+                    (x.AccountBalance!.Account!.Name + " " + x.Remarks).ToLower().Contains(term))
+                .OrderByDescending(x => x.ID).Select(x => new { date = x.CreationDate, account = x.AccountBalance!.Account!.Name,
+                    x.Debit, x.Credit, x.Balance, currency = x.AccountBalance.Currency!.CurrencySymbole, x.Remarks })),
+            "sales" => await List(db.Sales.Where(x => (all || x.CreatedByUserId == Actor) &&
+                    (x.SaleNo.ToString() + " " + x.Account!.Name).ToLower().Contains(term))
+                .OrderByDescending(x => x.ID).Select(x => new { number = x.SaleNo, date = x.CreationDate, account = x.Account!.Name,
+                    x.TotalAmount, x.ReceivedAmount, x.RemainingAmount, currency = x.Currency!.CurrencySymbole })),
+            "purchases" => await List(db.Purchases.Where(x => (all || x.CreatedByUserId == Actor) &&
+                    (x.PurchaseNo.ToString() + " " + x.Account!.Name).ToLower().Contains(term))
+                .OrderByDescending(x => x.ID).Select(x => new { number = x.PurchaseNo, date = x.CreationDate, account = x.Account!.Name,
+                    x.TotalAmount, x.ReceivedAmount, x.RemainingAmount, currency = x.Currency!.CurrencySymbole })),
+            "activity" => await List(db.UserHistories.Where(x => (all || x.CreatedByUserId == Actor) &&
+                    (x.CreatedByUser.UserName + " " + x.ModelName + " " + x.Details).ToLower().Contains(term))
+                .OrderByDescending(x => x.ID).Select(x => new { date = x.CreationDate, userName = x.CreatedByUser.UserName, action = x.ModelName, details = x.Details })),
+            _ => NotFound()
+        };
+    }
+
+    private bool CanTarget(User target) => target.Id != Actor && target.UserType != UserType.SuperAdmin
+        && (Super || target.UserType != UserType.Admin);
+
+    [HttpGet("users/{id}")]
+    public async Task<IActionResult> GetUser(string id)
+    {
+        var rights = await access.For(User);
+        if (!rights.Contains("users") || !(rights.Contains("assign") || rights.Contains("editUser"))) return Forbid();
+        var target = await db.Users.FindAsync(id);
+        if (target == null) return NotFound();
+        var keys = await access.Grants(id);
+        if (!CanTarget(target) || !keys.IsSubsetOf(rights)) return Forbid();
+        return Ok(new { target.Id, target.UserName, target.FirstName, target.LastName, target.Email,
+            target.IsActive, role = target.UserType.ToString(), grants = keys });
+    }
+
+    public record UserInput(
+        string? Id, [Required, RegularExpression(@"[a-zA-Z0-9._@+-]{1,100}")] string UserName,
+        [Required, MaxLength(100)] string FirstName, [Required, MaxLength(100)] string LastName,
+        [Required, EmailAddress, MaxLength(254)] string Email, string Role, bool IsActive,
+        string? Password, string[] Grants);
+
+    [HttpPost("users")]
+    public async Task<IActionResult> SaveUser(UserInput input)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var rights = await access.For(User);
+        var create = input.Id == null;
+        if (!rights.Contains("users") || (create ? !rights.Contains("createUser") :
+            !(rights.Contains("editUser") || rights.Contains("assign")))) return Forbid();
+        if (!Enum.TryParse<UserType>(input.Role, out var role) || !Enum.IsDefined(role) || role == UserType.SuperAdmin ||
+            (!Super && role == UserType.Admin) || input.Grants.Any(k => !rights.Contains(k))) return Forbid();
+
+        var target = create ? new User() : await db.Users.FindAsync(input.Id);
+        if (target == null) return NotFound();
+        if (!create && !CanTarget(target)) return Forbid();
+        var current = create ? new HashSet<string>() : await access.Grants(target.Id);
+        if (!current.IsSubsetOf(rights) || (!rights.Contains("assign") && !current.SetEquals(input.Grants))) return Forbid();
+        if (create || rights.Contains("editUser"))
+        {
+            if (await db.Users.AnyAsync(x => x.Id != target.Id &&
+                (EF.Functions.Collate(x.UserName!, "NOCASE") == input.UserName || EF.Functions.Collate(x.Email!, "NOCASE") == input.Email)))
+                return Conflict();
+            target.FirstName = input.FirstName.Trim();
+            target.LastName = input.LastName.Trim();
+            target.Email = input.Email.Trim();
+            target.UserName = input.UserName;
+            target.UserType = role;
+            target.IsActive = input.IsActive;
+            if (create)
+            {
+                var password = input.Password;
+                if (password is not { Length: >= 8 and <= 128 } || !password.Any(char.IsUpper) ||
+                    !password.Any(char.IsLower) || !password.Any(char.IsDigit) || password.All(char.IsLetterOrDigit))
+                    return BadRequest();
+                target.PasswordHash = new Microsoft.AspNetCore.Identity.PasswordHasher<User>().HashPassword(target, password);
+                db.Users.Add(target);
+            }
+        }
+        db.UserHistories.Add(new UserHistory { CreatedByUserId = Actor, CreationDate = DateTime.UtcNow,
+            ModelName = create ? "createUser" : "editUser", Details = target.UserName! });
+        await db.SaveChangesAsync();
+        if (rights.Contains("assign")) await access.Replace(Actor, target.Id, input.Grants);
+        await tx.CommitAsync();
+        return NoContent();
+    }
+}

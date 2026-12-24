@@ -1,5 +1,6 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 @import "@nuxt/ui";
+@source "../../";
 
 @font-face {
   font-family: "Vazirmatn";
@@ -31,3 +32,4 @@
   --ui-bg: var(--ui-color-neutral-950);
   --ui-bg-elevated: var(--ui-color-neutral-900);
 }
+input[dir="auto"] { text-align: start; }
