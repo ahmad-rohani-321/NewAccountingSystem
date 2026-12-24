@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("NewAccountingSystem.Server")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+490ae6b55a1f6fb46c02565c192acbf137a17380")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+06117134db37b9f3b97fa1f33d4883b5afaae5b8")]
 [assembly: System.Reflection.AssemblyProductAttribute("NewAccountingSystem.Server")]
 [assembly: System.Reflection.AssemblyTitleAttribute("NewAccountingSystem.Server")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

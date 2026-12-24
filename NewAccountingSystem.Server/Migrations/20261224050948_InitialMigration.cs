@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace NewAccountingSystem.Server.Migrations;
 
 /// <inheritdoc />
-public partial class _20261223114645_InitialMigration : Migration
+public partial class _20261224050948_InitialMigration : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

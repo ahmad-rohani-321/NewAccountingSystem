@@ -11,8 +11,8 @@ using NewAccountingSystem.Server.Data;
 namespace NewAccountingSystem.Server.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261223114645_InitialMigration")]
-partial class _20261223114645_InitialMigration
+[Migration("20261224050948_InitialMigration")]
+partial class _20261224050948_InitialMigration
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
