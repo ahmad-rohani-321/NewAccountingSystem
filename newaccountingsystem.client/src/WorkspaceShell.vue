@@ -34,7 +34,7 @@ function page(key) {
 }
 const navigation = computed(() => {
   const links = [page('home')]
-  if (can('messages')) links.push(page('messages'))
+  if (can('messages')) links.push({ ...page('messages'), badge: props.panel.unread || undefined })
   for (const [key, icon, destinations] of groups) {
     const children = destinations.filter(can).map(page)
     if (!children.length) continue

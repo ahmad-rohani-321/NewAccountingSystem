@@ -61,12 +61,10 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
         await Count("activity", db.UserHistories.Where(x => all || x.CreatedByUserId == Actor));
         return Ok(new
         {
-            company, hasLogo = brand!.HasLogo, grants, counts, actor = Actor,
+            company, hasLogo = brand!.HasLogo, grants = grants.Append("messages"), counts, actor = Actor,
             profile = await db.Users.Where(u => u.Id == Actor)
                 .Select(u => new { name = u.FirstName + " " + u.LastName, u.Email }).SingleAsync(),
-            unread = grants.Contains("messages")
-                ? await db.MessageDetails.CountAsync(m => m.Message!.ToUser == Actor && m.CreatedByUserId != Actor && !m.IsRead)
-                : 0,
+            unread = await db.MessageDetails.CountAsync(m => m.Message!.ToUser == Actor && m.Message.CreatedByUserId == m.CreatedByUserId && m.CreatedByUserId != Actor && !m.IsRead),
             categories = PanelAccess.Catalog.Where(p => grants.Contains(p.Key))
                 .GroupBy(p => p.Value).Select(g => new { name = g.Key.ToString(), keys = g.Select(p => p.Key) }),
             roles = Enum.GetValues<UserType>().Where(x => x != UserType.SuperAdmin && (Super || x != UserType.Admin))
@@ -105,10 +103,6 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
         }
         return section switch
         {
-            "messages" => await List(db.MessageDetails.Where(m => m.Message!.ToUser == Actor && m.CreatedByUserId != Actor &&
-                    (m.CreatedByUser.UserName + " " + m.MessageText).ToLower().Contains(term))
-                .OrderByDescending(m => m.ID).Select(m => new { date = m.CreationDate,
-                    userName = m.CreatedByUser.UserName, message = m.MessageText })),
             "items" => await List(db.Items.Where(x => (x.NativeName + " " + x.SKU + " " + x.AliasName).ToLower().Contains(term))
                 .OrderByDescending(x => x.ID).Select(x => new { name = x.NativeName, sku = x.SKU, category = x.Category!.Name, x.MinimumQuantity, x.IsActive })),
             "warehouses" => await List(db.WareHouses.Where(x => x.Name.ToLower().Contains(term))

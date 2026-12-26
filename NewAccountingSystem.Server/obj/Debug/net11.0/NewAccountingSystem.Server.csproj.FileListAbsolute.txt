@@ -185,3 +185,14 @@ C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\navbin\NewAccou
 C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\navbin\NewAccountingSystem.Server.runtimeconfig.dev.json
 C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\navbin\NewAccountingSystem.Server.dll
 C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\navbin\NewAccountingSystem.Server.pdb
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\spa.proxy.json
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\appsettings.Development.json
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\appsettings.json
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\NewAccountingSystem.Server.staticwebassets.runtime.json
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\NewAccountingSystem.Server.staticwebassets.endpoints.json
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\NewAccountingSystem.Server.exe
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\NewAccountingSystem.Server.deps.json
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\NewAccountingSystem.Server.runtimeconfig.json
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\NewAccountingSystem.Server.runtimeconfig.dev.json
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\NewAccountingSystem.Server.dll
+C:\Users\AHMADR~1\AppData\Local\Temp\settings-test-1798102999859\chatbin\NewAccountingSystem.Server.pdb

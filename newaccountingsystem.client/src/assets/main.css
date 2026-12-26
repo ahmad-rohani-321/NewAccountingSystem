@@ -32,4 +32,4 @@
   --ui-bg: var(--ui-color-neutral-950);
   --ui-bg-elevated: var(--ui-color-neutral-900);
 }
-input[dir="auto"] { text-align: start; }
+input[dir="auto"], textarea[dir="auto"] { text-align: start; }

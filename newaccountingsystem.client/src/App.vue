@@ -39,6 +39,8 @@ const setupFields = [
 const authenticated = computed(() => session.value?.userName && !session.value.companyRequired && !session.value.settingsRequired)
 const fields = computed(() => (session.value?.setupRequired ? setupFields : loginFields).map(field => ({
   ...field, label: t(field.name),
+  // The eye follows the form direction, while the text follows the typed value.
+  ui: field.type === 'password' ? { base: 'px-10' } : undefined,
   help: field.name === 'recoveryCode' ? t('recoveryHelp') : field.help ? '6–128 · ' + t('passwordHelp') : undefined,
 })))
 

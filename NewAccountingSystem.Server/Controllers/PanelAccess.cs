@@ -15,7 +15,6 @@ public sealed class PanelAccess(ApplicationDbContext db)
         ["stock"] = PermissionCategory.Inventory,
         ["warehouses"] = PermissionCategory.Inventory,
         ["accounts"] = PermissionCategory.People,
-        ["messages"] = PermissionCategory.People,
         ["sales"] = PermissionCategory.Sales,
         ["purchases"] = PermissionCategory.Purchases,
         ["activity"] = PermissionCategory.Reports,
@@ -57,7 +56,7 @@ public sealed class PanelAccess(ApplicationDbContext db)
             "SELECT GrantId, UserId FROM PanelGrantRecipients");
         var ids = from recipient in grants
                   join assignment in db.UserPermissions on recipient.GrantId equals assignment.ID
-                  where !rights.Contains(assignment.PermissionId!)
+                  where assignment.PermissionId != "messages" && !rights.Contains(assignment.PermissionId!)
                   select recipient.UserId;
         return (await ids.Distinct().ToListAsync()).ToHashSet();
     }

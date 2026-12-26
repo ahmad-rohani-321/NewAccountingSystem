@@ -1,5 +1,5 @@
 ﻿<script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useToast } from '#imports'
 import { calendar, language, applySettings } from './preferences'
 import { calendarDate, formatDate, locales, timeZone } from './calendar'
@@ -10,6 +10,7 @@ import SettingsSetup from './SettingsSetup.vue'
 
 const props = defineProps({ session: { type: Object, required: true }, logoutError: String })
 const emit = defineEmits(['logout', 'reload'])
+const Messaging = defineAsyncComponent(() => import('./MessagingPanel.vue'))
 const toast = useToast()
 const panel = ref()
 
@@ -29,7 +30,7 @@ const icons = {
   activity: 'history', users: 'users', settings: 'settings-2',
 }
 const fields = {
-  messages: ['date', 'userName', 'message'],
+
   sales: ['number', 'date', 'account', 'totalAmount', 'receivedAmount', 'remainingAmount', 'currency'],
   journal: ['date', 'account', 'debit', 'credit', 'balance', 'currency', 'remarks'],
   items: ['name', 'sku', 'category', 'minimumQuantity', 'isActive'],
@@ -122,6 +123,17 @@ async function fetchRows(ticket) {
   total.value = data.total
   rows.value = overview.value ? data.rows.slice(0, 6) : data.rows
 }
+let badgeTimer
+async function updateBadge() {
+  if (document.hidden || !can('messages') || section.value === 'messages') return
+  const currentPanel = panel.value
+  try {
+    const data = await api('/unread', undefined, '/api/messaging')
+    if (panel.value === currentPanel && section.value !== 'messages') panel.value.unread = data.unread
+  } catch (e) {
+    if (e.message === 'denied') refresh()
+  }
+}
 function navigate(key) {
 
   location.hash = key
@@ -157,12 +169,14 @@ function paginate(value) {
   updateList()
 }
 onMounted(() => {
+  badgeTimer = setInterval(updateBadge, 4000)
   window.addEventListener('hashchange', route)
 
   refresh()
 })
 onUnmounted(() => {
   clearTimeout(timeout)
+  clearInterval(badgeTimer)
   window.removeEventListener('hashchange', route)
   version++
 })
@@ -202,6 +216,8 @@ async function save(data, settings = false) {
     <UAlert v-if="error" color="error" :title="t(error === 'denied' ? error : 'error')"
       :actions="[{ label: t('retry'), onClick: refresh }]" />
     <UProgress v-else-if="!panel" :aria-label="t('loading')" />
+    <Messaging v-else-if="section === 'messages' && can('messages')" :token="session.csrfToken" :date="date"
+      @unread="panel.unread = $event" @reload="emit('reload')" />
     <UContainer v-else class="w-full space-y-6 px-0 sm:px-0 lg:px-0">
       <UPageCard v-if="!overview" variant="naked" :title="t(section)" :ui="{ title: 'text-xl font-semibold' }" />
       <template v-if="overview">
@@ -214,6 +230,7 @@ async function save(data, settings = false) {
             :ui="{ container: 'gap-3 sm:p-5', leading: 'rounded-lg p-2 bg-primary/10', title: 'text-sm text-muted', description: 'text-3xl font-semibold text-highlighted tabular-nums' }" />
         </UPageGrid>
         <UAlert v-if="!sections.length" icon="i-lucide-lock-keyhole" :title="t('noAccess')" />
+        <UButton v-if="!table && can('messages')" :label="t('messages')" :icon="icon('messages')" @click="navigate('messages')" />
         <UButton v-if="!table && can('settings')" :label="t('settings')" :icon="icon('settings')" @click="navigate('settings')" />
       </template>
       <UCard v-if="section === 'settings' && session.settings" class="max-w-2xl bg-elevated">
