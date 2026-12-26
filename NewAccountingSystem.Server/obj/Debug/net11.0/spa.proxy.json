@@ -3,7 +3,7 @@
 "ServerUrl": "https://localhost:65091",
 "RedirectUrl": "",
 "LaunchCommand": "npm run dev",
-"WorkingDirectory": "D:\\projects\\newaccountingsystem\\NewAccountingSystem.Server\\..\\newaccountingsystem.client",
+"WorkingDirectory": "D:\\Projects\\NewAccountingSystem\\NewAccountingSystem.Server\\..\\newaccountingsystem.client",
 "MaxTimeoutInSeconds": "120",
 "KeepRunning": "false"
 }
