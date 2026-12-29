@@ -4,7 +4,7 @@ import { useColorMode } from '#imports'
 import { t } from './locale'
 
 const props = defineProps({
-  panel: Object, session: Object, section: String, icons: Object, today: String,
+  panel: Object, session: Object, section: String, icons: Object,
 })
 const emit = defineEmits(['navigate', 'logout', 'refresh'])
 const mobile = ref(false)
@@ -22,7 +22,7 @@ const groups = [
     'SalesDashboard', 'PurchasesDashboard', 'AccountBalancesDashboard', 'BalanceSheet',
     'StockCard', 'WarehouseActivity', 'ItemTradeHistory', 'PaymentRegister', 'CreditTrades', 'AccountStatement', 'activity',
   ]],
-  ['Settings', 'i-lucide-settings', ['settings', 'currencies', 'users']],
+  ['Settings', 'i-lucide-settings', ['settings', 'currencies', 'backupRestore', 'users']],
 ]
 function go(key) {
   dialog.value = ''
@@ -53,7 +53,7 @@ const results = computed(() => [{
 }])
 const accountMenu = computed(() => [
   [
-    { label: t('profile'), icon: 'i-lucide-user-round', onSelect: () => { dialog.value = 'profile' } },
+    page('profile'),
     ...(can('activity') ? [page('activity')] : []),
     { label: t('refresh'), icon: 'i-lucide-refresh-cw', onSelect: () => emit('refresh') },
   ],
@@ -106,7 +106,7 @@ watch(() => props.section, () => { mobile.value = false })
         </UDropdownMenu>
         <UDropdownMenu :items="accountMenu" :content="{ align: 'end' }" :ui="{ content: 'min-w-48' }">
           <UButton color="neutral" variant="outline" class="h-11 rounded-lg px-2" :aria-label="t('profile')">
-            <UUser :name="name" :description="t(session.role)" :avatar="{ alt: name, class: 'rounded-md bg-primary/10' }"
+            <UUser :name="name" :description="t(session.role)" :avatar="{ alt: name, src: panel?.profile?.profilePhoto ? '/api/profile/photo/' + panel.profile.profilePhoto : undefined, class: 'rounded-md bg-primary/10' }"
               :ui="{ wrapper: 'hidden xl:block text-start', name: 'max-w-40 truncate', description: 'text-xs' }" />
           </UButton>
         </UDropdownMenu>
@@ -132,13 +132,6 @@ watch(() => props.section, () => { mobile.value = false })
       <template #content>
         <UCommandPalette :groups="results" :placeholder="t('searchPages')" :input="{ dir: 'auto' }" close
           @update:open="dialog = ''" />
-      </template>
-    </UModal>
-    <UModal :open="dialog === 'profile'" :title="t('profile')" @update:open="!$event && (dialog = '')">
-      <template #body>
-        <UUser :name="name" :description="t(session.role)" :avatar="{ alt: name }" size="xl" />
-        <UPageCard variant="naked" class="mt-4" :title="session.userName" :description="panel?.profile?.email" />
-        <UBadge class="mt-4" :label="today" icon="i-lucide-calendar-days" variant="subtle" />
       </template>
     </UModal>
     <UModal :open="dialog === 'logout'" :title="t('signOut')" :description="t('confirmLogout')"

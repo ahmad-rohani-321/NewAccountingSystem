@@ -1,13 +1,16 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useToast } from '#imports'
-import { t } from './locale'
+import { localized, t as translate } from './locale'
 
-const props = defineProps({ token: String, editable: Boolean })
-const emit = defineEmits(['reload'])
+const props = defineProps({ token: String, editable: Boolean, setupLocale: String })
+const emit = defineEmits(['reload', 'busy'])
+const t = key => props.setupLocale ? localized(key, props.setupLocale) : translate(key)
+const direction = computed(() => props.setupLocale ? (props.setupLocale === 'en' ? 'ltr' : 'rtl') : undefined)
 const toast = useToast()
 const rows = ref([])
 const busy = ref(false)
+watch(busy, value => emit('busy', value))
 const error = ref('')
 const search = ref('')
 const page = ref(1)
@@ -127,7 +130,21 @@ onMounted(() => refresh())
   <UProgress v-if="busy" :aria-label="t('loading')" />
   <UAlert v-if="error" color="error" :title="t(error)"
     :actions="error === 'rateRule' ? [] : [{ label: t('retry'), onClick: () => refresh() }]" />
-  <UTabs :items="tabs" variant="link" :ui="{ content: 'pt-4' }">
+  <UPageCard v-if="setupLocale" variant="naked" :dir="direction" :lang="setupLocale"
+    icon="i-lucide-coins" :title="t('currencies')" :description="t('setupCurrencies')">
+    <UPageList v-if="rows.length" divide>
+      <UPageCard v-for="row in rows" :key="row.id" variant="naked" class="py-2"
+        :title="row.name" :description="row.symbol" :ui="{ footer: 'flex items-center gap-2 flex-wrap' }">
+        <template #footer>
+          <UBadge v-if="row.primary || !row.active" variant="subtle" :label="t(row.active ? 'mainCurrency' : 'inactive')" />
+          <UButton v-else size="xs" variant="soft" :disabled="busy || !editable" :label="t('makeMain')" @click="open('makeMain', row)" />
+          <UButton size="xs" color="neutral" variant="ghost" :disabled="busy || !editable" :label="t('editCurrency')" @click="open('editCurrency', row)" />
+        </template>
+      </UPageCard>
+    </UPageList>
+    <UButton block variant="soft" icon="i-lucide-plus" :disabled="busy || !editable" :label="t('addCurrency')" @click="open('addCurrency')" />
+  </UPageCard>
+  <UTabs v-else :items="tabs" variant="link" :ui="{ content: 'pt-4' }">
     <template #list>
       <UCard class="min-w-0 bg-elevated" :ui="{ header: 'flex flex-wrap gap-3', body: 'p-0 sm:p-0' }">
         <template #header>
@@ -189,7 +206,7 @@ onMounted(() => refresh())
       </UForm>
     </template>
   </UTabs>
-  <UModal v-model:open="dialog" :title="t(action)" :dismissible="!busy">
+  <UModal v-model:open="dialog" :title="t(action)" :dismissible="!busy" :content="{ dir: direction, lang: setupLocale }">
     <template #body>
       <UForm :state="draft" :validate="validate" class="space-y-5" :disabled="busy" @submit="save">
         <template v-if="editing">

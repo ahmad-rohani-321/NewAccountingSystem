@@ -45,6 +45,16 @@ namespace NewAccountingSystem.Server.Data
                 {
                     Key = "SaleInvoicePrintPageType",
                     Value = "A4" // A4 for A4, Thermal
+                }, 
+                new Settings()
+                {
+                    Key = "NumberOfDecimalsAccounting",
+                    Value = "2" // e.g 12.52
+                }, 
+                new Settings()
+                {
+                    Key = "NumberOfDecimalsInventory",
+                    Value = "2" // e.g 12.52
                 }
             );
 

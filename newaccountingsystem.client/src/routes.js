@@ -13,6 +13,7 @@ export const reportIcons = {
 
 export const sectionPaths = {
   home: '/',
+  profile: '/profile',
   messages: '/messages',
   accounts: '/accounts',
   items: '/inventory',
@@ -33,6 +34,7 @@ export const sectionPaths = {
   settings: '/settings',
   users: '/settings/users',
   currencies: '/settings/currencies',
+  backupRestore: '/settings/backup-restore',
 }
 
 export const authPaths = {

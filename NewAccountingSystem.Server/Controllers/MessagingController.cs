@@ -37,7 +37,7 @@ public sealed class MessagingController(ApplicationDbContext db) : ControllerBas
         var contacts = await db.Users.AsNoTracking()
             .Where(u => u.Id != Actor && (u.IsActive || peers.Contains(u.Id)))
             .OrderBy(u => u.FirstName).ThenBy(u => u.LastName)
-            .Select(u => new { u.Id, name = u.FirstName + " " + u.LastName, u.UserName, canSend = u.IsActive }).ToListAsync(ct);
+            .Select(u => new { u.Id, name = u.FirstName + " " + u.LastName, u.UserName, u.ProfilePhoto, canSend = u.IsActive }).ToListAsync(ct);
         var ids = summaries.Select(s => s.latest).ToArray();
         var previews = await Visible.Where(d => ids.Contains(d.ID)).Select(d => new
         {

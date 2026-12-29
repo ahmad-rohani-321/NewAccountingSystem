@@ -212,16 +212,24 @@ public class AuthController(ApplicationDbContext db, PanelAccess access, IAntifo
 
     private async Task<IActionResult> StartSession(User user, bool persistent)
     {
+        await IssueCookie(HttpContext, user, new AuthenticationProperties { IsPersistent = persistent });
+        return NoContent();
+    }
+
+    internal static string CredentialVersion(string? hash) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(hash ?? "")));
+
+    internal static Task IssueCookie(HttpContext context, User user, AuthenticationProperties properties)
+    {
         const string scheme = CookieAuthenticationDefaults.AuthenticationScheme;
         var identity = new ClaimsIdentity(new[]
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id),
             new Claim(ClaimTypes.Name, user.UserName!),
-            new Claim(ClaimTypes.Role, user.UserType.ToString())
+            new Claim(ClaimTypes.Role, user.UserType.ToString()),
+            new Claim("credentialVersion", CredentialVersion(user.PasswordHash))
         }, scheme);
-        await HttpContext.SignInAsync(scheme, new ClaimsPrincipal(identity),
-            new AuthenticationProperties { IsPersistent = persistent });
-        return NoContent();
+        return context.SignInAsync(scheme, new ClaimsPrincipal(identity), properties);
     }
 
     [HttpPost("logout")]

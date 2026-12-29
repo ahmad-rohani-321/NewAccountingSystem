@@ -70,10 +70,10 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
             company, hasLogo = brand!.HasLogo,
             grants = grants.Where(key => key == "itemPrices" ? AccountsController.Finance(User) :
                 key is not ("stockHistory" or "stock" or "minAlerts") || InventoryController.Manager(User))
-                .Append("messages").Append("currencies"),
+                .Append("messages").Append("currencies").Append("profile"),
             counts, actor = Actor,
             profile = await db.Users.Where(u => u.Id == Actor)
-                .Select(u => new { name = u.FirstName + " " + u.LastName, u.Email }).SingleAsync(),
+                .Select(u => new { name = u.FirstName + " " + u.LastName, u.FirstName, u.LastName, u.UserName, u.Email, u.ProfilePhoto }).SingleAsync(),
             unread = await db.MessageDetails.CountAsync(m => m.Message!.ToUser == Actor && m.Message.CreatedByUserId == m.CreatedByUserId && m.CreatedByUserId != Actor && !m.IsRead),
             categories = PanelAccess.Catalog.Where(p => grants.Contains(p.Key))
                 .GroupBy(p => p.Value).Select(g => new { name = g.Key.ToString(), keys = g.Select(p => p.Key) }),
@@ -150,7 +150,7 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
             var outside = editable && !Super ? await access.OutsideScope(grants) : [];
             var rows = await users.OrderBy(u => u.UserName).ThenBy(u => u.Id)
                 .Skip((page - 1) * size).Take(size)
-                .Select(u => new { u.Id, name = u.FirstName + " " + u.LastName, u.UserName,
+                .Select(u => new { u.Id, name = u.FirstName + " " + u.LastName, u.UserName, u.ProfilePhoto,
                     role = u.UserType.ToString(), u.IsActive,
                     canEdit = editable && u.Id != Actor && u.UserType != UserType.SuperAdmin
                         && (Super || u.UserType != UserType.Admin) && !outside.Contains(u.Id) })

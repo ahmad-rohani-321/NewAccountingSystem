@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace NewAccountingSystem.Server.Migrations;
 
 /// <inheritdoc />
-public partial class _20261224084351_InitialMigration : Migration
+public partial class _20261229060022_InitialMigration : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -1091,6 +1091,8 @@ public partial class _20261224084351_InitialMigration : Migration
             {
                 { "InvoiceDate", "GREG" },
                 { "InvoiceLanguage", "En" },
+                { "NumberOfDecimalsAccounting", "2" },
+                { "NumberOfDecimalsInventory", "2" },
                 { "SaleInvoicePrintPageType", "A4" },
                 { "SystemDate", "GREG" },
                 { "SystemLanguage", "En" }

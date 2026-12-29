@@ -38,6 +38,8 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   ssr: false,
   pages: true,
+  // Rebuild named routes when the shared navigation map changes during development.
+  watch: [path.resolve('src/routes.js')],
   hooks: {
     'pages:extend'(pages) {
       const index = pages.findIndex(page => page.path === '/')
@@ -58,6 +60,7 @@ export default defineNuxtConfig({
         'house', 'messages-square', 'contact-round', 'package', 'warehouse', 'boxes',
         'history', 'triangle-alert', 'book-open', 'tags', 'shopping-cart', 'shopping-bag',
         'receipt-text', 'shopping-basket', 'settings-2', 'coins', 'users',
+        'database-backup', 'database-zap', 'archive-restore',
         'chart-column-increasing', 'chart-column', 'wallet', 'scale', 'clipboard-list', 'banknote', 'hand-coins', 'file-text',
       ].map(icon => 'lucide:' + icon)
     }

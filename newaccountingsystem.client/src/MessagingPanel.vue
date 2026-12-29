@@ -241,7 +241,7 @@ onUnmounted(() => {
         <UButton v-for="chat in results" :key="chat.peer" :variant="current === chat.peer ? 'soft' : 'ghost'"
           :color="current === chat.peer ? 'primary' : 'neutral'" class="w-full justify-between gap-2 rounded-lg p-3 text-start"
           :disabled="sending" @click="select([chat.peer])">
-          <UUser :avatar="{ alt: chat.person.name }" :name="chat.person.name"
+          <UUser :avatar="{ alt: chat.person.name, src: chat.person.profilePhoto ? '/api/profile/photo/' + chat.person.profilePhoto : undefined }" :name="chat.person.name"
             :description="chat.last ? (chat.last.text ?? t('photo')) : chat.person.userName"
             class="min-w-0" :ui="{ wrapper: 'min-w-0', name: 'truncate', description: 'truncate text-xs' }" />
           <UBadge v-if="chat.unread" :label="String(chat.unread)" size="sm" />
@@ -257,7 +257,7 @@ onUnmounted(() => {
       <UContainer class="flex items-center gap-2 border-b border-default p-3 sm:px-4 lg:px-4">
         <UButton class="md:hidden" :icon="rtl ? 'i-lucide-arrow-right' : 'i-lucide-arrow-left'" variant="ghost"
           :aria-label="t('messages')" :disabled="sending" @click="select([])" />
-        <UUser :avatar="{ alt: title }" :name="title" :description="current ? targets[0]?.userName : t('separate')"
+        <UUser :avatar="{ alt: title, src: current && targets[0]?.profilePhoto ? '/api/profile/photo/' + targets[0].profilePhoto : undefined }" :name="title" :description="current ? targets[0]?.userName : t('separate')"
           class="min-w-0" :ui="{ name: 'truncate', wrapper: 'min-w-0' }" />
       </UContainer>
       <UContainer ref="list" class="min-h-0 flex-1 space-y-3 overflow-y-auto bg-default p-3 sm:px-4 lg:px-5"

@@ -14,6 +14,7 @@ const removeGuard = router.beforeEach(to => {
 })
 onUnmounted(removeGuard)
 const AdminPanel = defineAsyncComponent(() => import('./AdminPanel.vue'))
+const BackupRestore = defineAsyncComponent(() => import('./BackupRestore.vue'))
 watchEffect(() => {
   document.documentElement.dir = uiLocale.value.dir
   document.documentElement.lang = uiLocale.value.code
@@ -121,7 +122,8 @@ onUnmounted(() => window.removeEventListener('focus', syncSession))
           <CompanySetup v-if="session?.companyRequired" :busy="busy" :failed="!!error"
             @save="submit('company', $event)" @logout="submit('logout')" />
           <SettingsSetup v-else-if="session?.settingsRequired" :settings="session.settings" :busy="busy"
-            :failed="!!error" @save="submit('settings', $event)" @logout="submit('logout')" />
+            :token="session.csrfToken" :failed="!!error" @reload="refreshSession"
+            @save="submit('settings', $event)" @logout="submit('logout')" />
 
           <UAuthForm
             v-else-if="session"
@@ -136,6 +138,8 @@ onUnmounted(() => window.removeEventListener('focus', syncSession))
           />
           <UButton v-else-if="error" block :label="t('retry')" @click="refreshSession" />
           <UProgress v-else :aria-label="t('loading')" />
+          <BackupRestore v-if="session?.setupRequired && !session.userName" setup-only
+            :token="session.csrfToken" @reload="refreshSession" />
         </UCard>
       </UContainer>
     </UMain>

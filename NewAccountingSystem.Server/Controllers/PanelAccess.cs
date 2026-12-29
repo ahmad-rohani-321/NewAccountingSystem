@@ -35,6 +35,7 @@ public sealed class PanelAccess(ApplicationDbContext db)
         ["activity"] = PermissionCategory.Reports,
         ["allRecords"] = PermissionCategory.Reports,
         ["settings"] = PermissionCategory.Settings,
+        ["backupRestore"] = PermissionCategory.Settings,
         ["editSettings"] = PermissionCategory.Settings,
         ["users"] = PermissionCategory.UserManagement,
         ["createUser"] = PermissionCategory.UserManagement,
@@ -48,6 +49,7 @@ public sealed class PanelAccess(ApplicationDbContext db)
         var grants = await Grants(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
         if (!principal.IsInRole(nameof(UserType.Admin)))
         {
+            grants.Remove("backupRestore");
             grants.RemoveWhere(key => key switch
             {
                 "SalesDashboard" => !principal.IsInRole(nameof(UserType.Seller)),

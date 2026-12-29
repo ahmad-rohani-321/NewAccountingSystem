@@ -35,6 +35,8 @@ const InventoryItems = defineAsyncComponent(() => import('~~/src/InventoryItems.
 const StockHistory = defineAsyncComponent(() => import('~~/src/StockHistory.vue'))
 const StockItems = defineAsyncComponent(() => import('~~/src/StockItems.vue'))
 const ItemPrices = defineAsyncComponent(() => import('./ItemPrices.vue'))
+const BackupRestore = defineAsyncComponent(() => import('./BackupRestore.vue'))
+const UserProfile = defineAsyncComponent(() => import('~~/src/UserProfile.vue'))
 const Purchases = defineAsyncComponent(() => import('./PurchaseWorkspace.vue'))
 const Reports = defineAsyncComponent(() => import('./ReportWorkspace.vue'))
 const router = useRouter()
@@ -58,6 +60,8 @@ const icons = {
   items: 'package', stock: 'boxes', minAlerts: 'triangle-alert', stockHistory: 'history', inventorySetup: 'warehouse', accounts: 'contact-round',
   ...reportIcons,
   activity: 'history', users: 'users', settings: 'settings-2', currencies: 'coins',
+  backupRestore: 'database-backup',
+  profile: 'user-round',
 }
 const fields = {
 
@@ -288,7 +292,7 @@ async function save(data, settings = false) {
 </script>
 
 <template>
-  <WorkspaceShell :key="side" :panel="panel" :session="session" :section="section" :icons="icons" :today="today"
+  <WorkspaceShell :key="side" :panel="panel" :session="session" :section="section" :icons="icons"
     @navigate="navigate" @refresh="refresh" @logout="emit('logout')">
     <UAlert v-if="error" color="error" :title="t(error === 'denied' ? error : 'error')"
       :actions="[{ label: t('retry'), onClick: refresh }]" />
@@ -328,6 +332,8 @@ async function save(data, settings = false) {
         :token="session.csrfToken" @cancel="accountEditor = null" @saved="accountSaved" @reload="emit('reload')" />
       <AccountCreation v-else-if="accountEditor && section === 'accounts' && panel.canCreateAccount"
         :account-id="accountEditor.id" :token="session.csrfToken" @cancel="accountEditor = null" @saved="accountSaved" @reload="emit('reload')" />
+      <UserProfile v-else-if="section === 'profile'" :panel="panel" :session="session" :display="display" @reload="emit('reload')" />
+      <BackupRestore v-else-if="section === 'backupRestore'" :token="session.csrfToken" @reload="emit('reload')" />
       <CurrencySettings v-else-if="section === 'currencies'" :token="session.csrfToken"
         :editable="panel.canManageCurrencies" @reload="emit('reload')" />
       <UCard v-else-if="section === 'settings' && session.settings" class="max-w-2xl bg-elevated">
@@ -364,6 +370,9 @@ async function save(data, settings = false) {
           <UPageCard v-for="(row, index) in rows" :key="index" variant="naked" class="p-4"
             :ui="{ container: 'gap-2', footer: 'pt-0 flex flex-wrap gap-2 items-center' }"
             :title="String(display(fields[table][0], row[fields[table][0]]))">
+            <template v-if="table === 'users'" #title>
+              <UUser :name="row.name" :avatar="{ alt: row.name, src: row.profilePhoto ? '/api/profile/photo/' + row.profilePhoto : undefined }" />
+            </template>
             <template #footer>
               <UButton v-if="canUpdate(row)" icon="i-lucide-pencil" variant="soft" size="sm"
                 :label="t('updateAccount')" @click="accountEditor = row" />
@@ -380,6 +389,9 @@ async function save(data, settings = false) {
             <UButton variant="ghost" :color="sortKey === key ? 'primary' : 'neutral'" class="-ms-2"
               :label="t(key)" :trailing-icon="sortKey !== key ? 'i-lucide-arrow-up-down' : descending ? 'i-lucide-arrow-down' : 'i-lucide-arrow-up'"
               @click="sortRecords(key)" />
+          </template>
+          <template v-if="table === 'users'" #name-cell="{ row }">
+            <UUser :name="row.original.name" :avatar="{ alt: row.original.name, src: row.original.profilePhoto ? '/api/profile/photo/' + row.original.profilePhoto : undefined }" />
           </template>
           <template #isActive-cell="{ row }">
             <UBadge variant="subtle" :color="row.original.isActive ? 'success' : 'neutral'"

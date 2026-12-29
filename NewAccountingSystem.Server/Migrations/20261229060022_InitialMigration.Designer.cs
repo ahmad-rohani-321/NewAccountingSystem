@@ -11,8 +11,8 @@ using NewAccountingSystem.Server.Data;
 namespace NewAccountingSystem.Server.Migrations;
 
 [DbContext(typeof(ApplicationDbContext))]
-[Migration("20261224084351_InitialMigration")]
-partial class _20261224084351_InitialMigration
+[Migration("20261229060022_InitialMigration")]
+partial class _20261229060022_InitialMigration
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1337,6 +1337,16 @@ partial class _20261224084351_InitialMigration
                     {
                         Key = "SaleInvoicePrintPageType",
                         Value = "A4"
+                    },
+                    new
+                    {
+                        Key = "NumberOfDecimalsAccounting",
+                        Value = "2"
+                    },
+                    new
+                    {
+                        Key = "NumberOfDecimalsInventory",
+                        Value = "2"
                     });
             });
 

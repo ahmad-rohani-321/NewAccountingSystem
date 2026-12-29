@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using NewAccountingSystem.Server.Data;
+using NewAccountingSystem.Server.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using System.Security.Claims;
 
@@ -22,7 +23,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
             var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id);
             if (user is not { IsActive: true } || user.UserName != context.Principal?.Identity?.Name ||
-                context.Principal?.IsInRole(user.UserType.ToString()) != true)
+                context.Principal?.IsInRole(user.UserType.ToString()) != true ||
+                context.Principal.FindFirstValue("credentialVersion") != NewAccountingSystem.Server.Controllers.AuthController.CredentialVersion(user.PasswordHash))
                 context.RejectPrincipal();
         };
     });
@@ -39,6 +41,9 @@ var connectionString = new SqliteConnectionStringBuilder
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString.ConnectionString)
     .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
+builder.Services.AddSingleton(connectionString);
+builder.Services.AddSingleton<DataBackupGate>();
+builder.Services.AddSingleton<ApplicationBackupService>();
 
 
 var app = builder.Build();
@@ -53,6 +58,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRouting();
+var backupGate = app.Services.GetRequiredService<DataBackupGate>();
+app.Use((context, next) => backupGate.InvokeAsync(context, next));
 
 app.UseAuthentication();
 app.UseAuthorization();
