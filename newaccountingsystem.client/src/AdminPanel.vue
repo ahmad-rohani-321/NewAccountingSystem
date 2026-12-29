@@ -1,5 +1,7 @@
-﻿<script setup>
+<script setup>
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRouter } from '#imports'
+import { reportIcons } from './routes'
 import { useToast } from '#imports'
 import { calendar, language, applySettings } from './preferences'
 import { calendarDate, formatDate, locales, timeZone } from './calendar'
@@ -7,10 +9,37 @@ import { rtl, t } from './locale'
 import WorkspaceShell from './WorkspaceShell.vue'
 import UserEditor from './UserEditor.vue'
 import SettingsSetup from './SettingsSetup.vue'
+import InventoryList from './InventoryList.vue'
 
 const props = defineProps({ session: { type: Object, required: true }, logoutError: String })
 const emit = defineEmits(['logout', 'reload'])
+const AccountCreation = defineAsyncComponent(() => import('./AccountCreation.vue'))
+const accountEditor = ref(null)
+const inventoryKeys = ['warehouses', 'categories', 'units']
+const inventoryLists = computed(() => inventoryKeys.filter(can))
+const sortable = computed(() => section.value === 'accounts')
+const BulkAccounts = defineAsyncComponent(() => import('./BulkAccounts.vue'))
+const accountTitle = computed(() => {
+  if (!accountEditor.value) return section.value
+  if (accountEditor.value.bulk) return 'bulkAccounts'
+  return accountEditor.value.id ? 'updateAccount' : 'createAccount'
+})
+function canUpdate(row) {
+  return section.value === 'accounts' && panel.value.canCreateAccount &&
+    row.accountType >= 1 && row.accountType <= 9 &&
+    (row.accountType !== 8 || ['Admin', 'SuperAdmin'].includes(props.session.role))
+}
+const CurrencySettings = defineAsyncComponent(() => import('./CurrencySettings.vue'))
 const Messaging = defineAsyncComponent(() => import('./MessagingPanel.vue'))
+const InventoryItems = defineAsyncComponent(() => import('~~/src/InventoryItems.vue'))
+const StockHistory = defineAsyncComponent(() => import('~~/src/StockHistory.vue'))
+const StockItems = defineAsyncComponent(() => import('~~/src/StockItems.vue'))
+const ItemPrices = defineAsyncComponent(() => import('./ItemPrices.vue'))
+const Purchases = defineAsyncComponent(() => import('./PurchaseWorkspace.vue'))
+const Reports = defineAsyncComponent(() => import('./ReportWorkspace.vue'))
+const router = useRouter()
+const requested = computed(() => router.currentRoute.value.name)
+const AccountingTransactions = defineAsyncComponent(() => import('./AccountingTransactions.vue'))
 const toast = useToast()
 const panel = ref()
 
@@ -25,9 +54,10 @@ const saving = ref(false)
 const formError = ref('')
 const section = ref('home')
 const icons = {
-  home: 'house', messages: 'messages-square', sales: 'receipt-text', purchases: 'shopping-cart', journal: 'book-open',
-  items: 'package', stock: 'boxes', warehouses: 'warehouse', accounts: 'contact-round',
-  activity: 'history', users: 'users', settings: 'settings-2',
+  home: 'house', messages: 'messages-square', sales: 'receipt-text', newSale: 'shopping-basket', purchases: 'shopping-cart', newPurchase: 'shopping-bag', journal: 'book-open', itemPrices: 'tags',
+  items: 'package', stock: 'boxes', minAlerts: 'triangle-alert', stockHistory: 'history', inventorySetup: 'warehouse', accounts: 'contact-round',
+  ...reportIcons,
+  activity: 'history', users: 'users', settings: 'settings-2', currencies: 'coins',
 }
 const fields = {
 
@@ -35,12 +65,31 @@ const fields = {
   journal: ['date', 'account', 'debit', 'credit', 'balance', 'currency', 'remarks'],
   items: ['name', 'sku', 'category', 'minimumQuantity', 'isActive'],
   stock: ['name', 'sku', 'warehouse', 'quantity'],
-  warehouses: ['name', 'description', 'isActive'],
-  accounts: ['name', 'code', 'isActive', 'date'],
+  warehouses: ['name', 'id', 'description', 'isActive'],
+  accounts: ['name', 'code', 'accountType', 'isActive', 'date'],
   users: ['name', 'userName', 'role', 'isActive'],
   activity: ['date', 'userName', 'action', 'details'],
 }
 fields.purchases = fields.sales
+const accountTypes = ref([])
+const accountType = ref(0)
+const sortKey = ref('date')
+const descending = ref(true)
+const typeOptions = computed(() => [
+  { value: 0, label: t('allAccountTypes') },
+  ...accountTypes.value.map(value => ({ value, label: t('type' + value) })),
+])
+const sortOptions = computed(() => fields[section.value].map(value => ({ value, label: t(value) })))
+function sortRecords(key) {
+  descending.value = key === sortKey.value ? !descending.value : key === 'date'
+  sortKey.value = key
+  reloadRecords()
+}
+function reloadRecords() {
+  clearTimeout(timeout)
+  page.value = 1
+  updateList()
+}
 const icon = key => 'i-lucide-' + icons[key]
 const can = key => panel.value?.grants.includes(key)
 const side = computed(() => rtl.value ? 'right' : 'left')
@@ -62,8 +111,10 @@ function display(key, value) {
   if (value == null || value === '') return '—'
   if (key === 'date') return date(value)
   if (key === 'role') return t(value)
+  if (key === 'accountType') return t('type' + value)
   if (key === 'action' && value === 'سیسټم ته ننوتل') return t('signIn')
   if (key === 'details' && value === 'یوزر سیسټم ته داخل سو.') return t('loginRecorded')
+  if (key === 'action' && /^(warehouses|categories|units)\./.test(value)) return value.split('.').map(t).join(' · ')
   if (key === 'action') return t(value)
   return typeof value === 'number' && key !== 'number' ? number(value) : value
 }
@@ -72,6 +123,7 @@ const columns = computed(() => {
     accessorKey: key, header: t(key), cell: ({ getValue }) => display(key, getValue()),
   }))
   if (table.value === 'users' && canEdit.value) result.push({ id: 'edit', header: t('action') })
+  if (section.value === 'accounts' && panel.value.canCreateAccount) result.push({ id: 'edit', header: t('action') })
   return result
 })
 
@@ -101,15 +153,19 @@ async function refresh() {
   try {
     const result = await api()
     if (version !== ticket) return
+    if (inventoryKeys.some(k => result.grants.includes(k))) result.grants.push('inventorySetup')
+    if (result.grants.includes('purchases')) result.grants.push('newPurchase')
+    if (result.grants.includes('sales')) result.grants.push('newSale')
     if (editor.value && panel.value.grants.join() !== result.grants.join()) editor.value = null
     panel.value = result
-    const key = location.hash.slice(1) || 'home'
+    const key = requested.value
     if (!Object.hasOwn(icons, key) || (key !== 'home' && !can(key))) {
       section.value = 'home'
-      history.replaceState(null, '', '#home')
       toast.add({ title: t('denied'), color: 'warning' })
+      await router.replace({ name: 'home' })
+      return
     } else section.value = key
-    if (fields[table.value]) await fetchRows(ticket)
+    if (fields[table.value] && !['items', 'stock', 'journal', 'purchases', 'sales'].includes(section.value)) await fetchRows(ticket)
   } catch (e) {
     if (version === ticket) error.value = e.message
   } finally {
@@ -118,8 +174,14 @@ async function refresh() {
 }
 async function fetchRows(ticket) {
   const query = new URLSearchParams({ page: page.value, search: search.value })
+  if (sortable.value) {
+    if (section.value === 'accounts' && accountType.value) query.set('accountType', accountType.value)
+    query.set('sort', sortKey.value)
+    query.set('descending', descending.value)
+  }
   const data = await api('/records/' + table.value + '?' + query)
   if (ticket !== version) return
+  if (data.types) accountTypes.value = data.types
   total.value = data.total
   rows.value = overview.value ? data.rows.slice(0, 6) : data.rows
 }
@@ -134,9 +196,11 @@ async function updateBadge() {
     if (e.message === 'denied') refresh()
   }
 }
+function destination(key) {
+  return { name: inventoryKeys.includes(key) ? 'inventorySetup' : key }
+}
 function navigate(key) {
-
-  location.hash = key
+  return router.push(destination(key))
 }
 let timeout
 async function updateList() {
@@ -150,7 +214,23 @@ async function updateList() {
     if (ticket === version) loading.value = false
   }
 }
+function accountSaved(account) {
+  const updated = !!accountEditor.value.id
+  accountEditor.value = null
+  if (!updated) {
+    search.value = ''
+    page.value = 1
+  }
+  toast.add({ title: t(account.count ? 'bulkSaved' : updated ? 'accountUpdated' : 'accountCreated'),
+    description: account.count ? number(account.count) : account.code + ' · ' + account.name, color: 'success' })
+  refresh()
+}
 function route() {
+  accountType.value = 0
+  const accounts = requested.value === 'accounts'
+  sortKey.value = accounts ? 'date' : 'id'
+  descending.value = accounts
+  accountEditor.value = null
   editor.value = null
   formError.value = ''
   search.value = ''
@@ -160,7 +240,7 @@ function route() {
 }
 watch(search, () => {
   clearTimeout(timeout)
-  if (!overview.value && section.value === location.hash.slice(1)) {
+  if (!overview.value && section.value === requested.value) {
     timeout = setTimeout(() => { page.value = 1; updateList() }, 300)
   }
 })
@@ -168,16 +248,13 @@ function paginate(value) {
   page.value = value
   updateList()
 }
+watch(requested, route, { immediate: true })
 onMounted(() => {
   badgeTimer = setInterval(updateBadge, 4000)
-  window.addEventListener('hashchange', route)
-
-  refresh()
 })
 onUnmounted(() => {
   clearTimeout(timeout)
   clearInterval(badgeTimer)
-  window.removeEventListener('hashchange', route)
   version++
 })
 async function edit(row) {
@@ -219,21 +296,41 @@ async function save(data, settings = false) {
     <Messaging v-else-if="section === 'messages' && can('messages')" :token="session.csrfToken" :date="date"
       @unread="panel.unread = $event" @reload="emit('reload')" />
     <UContainer v-else class="w-full space-y-6 px-0 sm:px-0 lg:px-0">
-      <UPageCard v-if="!overview" variant="naked" :title="t(section)" :ui="{ title: 'text-xl font-semibold' }" />
+      <UPageCard v-if="!overview" variant="naked" :title="t(accountTitle)" :ui="{ title: 'text-xl font-semibold' }" />
       <template v-if="overview">
         <UPageCard variant="naked" :title="panel.company" :description="t('welcome') + (rtl ? '، ' : ', ') + session.userName"
           :ui="{ title: 'text-2xl font-semibold tracking-tight' }" />
         <UBadge :label="today" icon="i-lucide-calendar-days" variant="subtle" />
         <UPageGrid v-if="metrics.length" class="grid-cols-2 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-4">
-          <UPageCard v-for="key in metrics" :key="key" :title="t(key)" :icon="icon(key)"
-            :description="number(panel.counts[key])" :to="'#' + key" class="bg-elevated"
+          <UPageCard v-for="key in metrics" :key="key" :title="t(key)" :icon="icon(key === 'warehouses' ? 'inventorySetup' : key)"
+            :description="number(panel.counts[key])" :to="destination(key)" class="bg-elevated"
             :ui="{ container: 'gap-3 sm:p-5', leading: 'rounded-lg p-2 bg-primary/10', title: 'text-sm text-muted', description: 'text-3xl font-semibold text-highlighted tabular-nums' }" />
         </UPageGrid>
         <UAlert v-if="!sections.length" icon="i-lucide-lock-keyhole" :title="t('noAccess')" />
         <UButton v-if="!table && can('messages')" :label="t('messages')" :icon="icon('messages')" @click="navigate('messages')" />
         <UButton v-if="!table && can('settings')" :label="t('settings')" :icon="icon('settings')" @click="navigate('settings')" />
       </template>
-      <UCard v-if="section === 'settings' && session.settings" class="max-w-2xl bg-elevated">
+      <ItemPrices v-if="section === 'itemPrices'" :panel="panel" :token="session.csrfToken" @reload="emit('reload')" />
+      <Reports v-else-if="reportIcons[section]" :key="section" :report="section" :panel="panel" @reload="emit('reload')" />
+      <Purchases v-else-if="['purchases', 'newPurchase', 'sales', 'newSale'].includes(section)" :key="section"
+        :sale="['sales', 'newSale'].includes(section)" :creating="['newSale', 'newPurchase'].includes(section)"
+        :panel="panel" :token="session.csrfToken" @reload="emit('reload')" @navigate="navigate" />
+      <AccountingTransactions v-else-if="section === 'journal'" :panel="panel" :token="session.csrfToken" @reload="emit('reload')" />
+      <StockItems v-else-if="section === 'stock' || section === 'minAlerts'" :key="section" :alerts="section === 'minAlerts'"
+        :panel="panel" :token="session.csrfToken" @reload="emit('reload')" />
+      <StockHistory v-else-if="section === 'stockHistory'" :panel="panel" :token="session.csrfToken" @reload="emit('reload')" />
+      <InventoryItems v-else-if="section === 'items'" :panel="panel" :token="session.csrfToken" @reload="emit('reload')" />
+      <template v-else-if="section === 'inventorySetup'">
+        <InventoryList v-for="key in inventoryLists" :key="key" :section="key" :panel="panel"
+          :token="session.csrfToken" @reload="emit('reload')" />
+      </template>
+      <BulkAccounts v-else-if="accountEditor?.bulk && section === 'accounts' && panel.canCreateAccount"
+        :token="session.csrfToken" @cancel="accountEditor = null" @saved="accountSaved" @reload="emit('reload')" />
+      <AccountCreation v-else-if="accountEditor && section === 'accounts' && panel.canCreateAccount"
+        :account-id="accountEditor.id" :token="session.csrfToken" @cancel="accountEditor = null" @saved="accountSaved" @reload="emit('reload')" />
+      <CurrencySettings v-else-if="section === 'currencies'" :token="session.csrfToken"
+        :editable="panel.canManageCurrencies" @reload="emit('reload')" />
+      <UCard v-else-if="section === 'settings' && session.settings" class="max-w-2xl bg-elevated">
         <SettingsSetup :settings="session.settings" :busy="saving" :failed="!!formError"
           editing :readonly="!can('editSettings')" @save="save($event, true)" />
       </UCard>
@@ -243,7 +340,22 @@ async function save(data, settings = false) {
           <UPageCard v-if="overview" variant="naked" :title="t(table === 'activity' ? 'recent' : table)" />
           <UInput v-else v-model="search" dir="auto" icon="i-lucide-search" :placeholder="t('search')"
             :aria-label="t('search')" maxlength="120" class="w-full sm:w-64" />
+          <template v-if="sortable">
+            <USelect v-if="section === 'accounts'" :model-value="accountType" :items="typeOptions" icon="i-lucide-list-filter"
+              :aria-label="t('accountType')" class="w-full sm:w-56"
+              @update:model-value="accountType = $event; reloadRecords()" />
+            <UFieldGroup class="w-full md:hidden">
+              <USelect :model-value="sortKey" :items="sortOptions" :aria-label="t('sortBy')"
+                class="grow" icon="i-lucide-arrow-up-down" @update:model-value="sortRecords" />
+              <UButton color="neutral" variant="outline" :icon="descending ? 'i-lucide-arrow-down' : 'i-lucide-arrow-up'"
+                :label="t(descending ? 'descending' : 'ascending')" @click="sortRecords(sortKey)" />
+            </UFieldGroup>
+          </template>
           <UButton v-if="overview" :label="t('viewAll')" variant="link" :trailing-icon="rtl ? 'i-lucide-arrow-left' : 'i-lucide-arrow-right'" @click="navigate(table)" />
+          <template v-else-if="section === 'accounts' && panel.canCreateAccount">
+            <UButton icon="i-lucide-list-plus" variant="soft" :label="t('bulkAccounts')" @click="accountEditor = { bulk: true }" />
+            <UButton icon="i-lucide-plus" :label="t('createAccount')" @click="accountEditor = {}" />
+          </template>
           <UButton v-else-if="section === 'users' && can('createUser')" icon="i-lucide-user-plus" :label="t('createUser')" @click="edit()" />
           <UBadge v-else-if="['journal','sales','purchases','activity'].includes(section)" variant="subtle"
             :label="t(can('allRecords') ? 'all' : 'own')" />
@@ -253,6 +365,8 @@ async function save(data, settings = false) {
             :ui="{ container: 'gap-2', footer: 'pt-0 flex flex-wrap gap-2 items-center' }"
             :title="String(display(fields[table][0], row[fields[table][0]]))">
             <template #footer>
+              <UButton v-if="canUpdate(row)" icon="i-lucide-pencil" variant="soft" size="sm"
+                :label="t('updateAccount')" @click="accountEditor = row" />
               <UBadge v-for="key in fields[table].slice(1)" :key="key" color="neutral" variant="subtle"
                 class="whitespace-normal break-all" :label="t(key) + ' · ' + (key === 'isActive' ? t(row[key] ? 'active' : 'inactive') : display(key, row[key]))" />
               <UButton v-if="table === 'users' && editable(row)" :label="t(can('editUser') ? 'editUser' : 'assign')"
@@ -262,12 +376,19 @@ async function save(data, settings = false) {
         </UPageList>
         <UTable :class="rows.length ? 'hidden md:block' : ''" :data="rows" :columns="columns" :loading="loading" :empty="t('empty')"
           :ui="{ th: 'bg-muted text-start', td: 'text-start max-w-80 whitespace-normal break-words' }">
+          <template v-for="key in sortable ? fields[section] : []" :key="key" #[`${key}-header`]>
+            <UButton variant="ghost" :color="sortKey === key ? 'primary' : 'neutral'" class="-ms-2"
+              :label="t(key)" :trailing-icon="sortKey !== key ? 'i-lucide-arrow-up-down' : descending ? 'i-lucide-arrow-down' : 'i-lucide-arrow-up'"
+              @click="sortRecords(key)" />
+          </template>
           <template #isActive-cell="{ row }">
             <UBadge variant="subtle" :color="row.original.isActive ? 'success' : 'neutral'"
               :label="t(row.original.isActive ? 'active' : 'inactive')" />
           </template>
           <template #edit-cell="{ row }">
-            <UButton v-if="editable(row.original)" icon="i-lucide-pencil" variant="ghost"
+            <UButton v-if="canUpdate(row.original)" icon="i-lucide-pencil" variant="soft" size="sm"
+              :label="t('updateAccount')" @click="accountEditor = row.original" />
+            <UButton v-else-if="editable(row.original)" icon="i-lucide-pencil" variant="ghost"
               :aria-label="t('editUser') + ' ' + row.original.userName" @click="edit(row.original)" />
           </template>
         </UTable>

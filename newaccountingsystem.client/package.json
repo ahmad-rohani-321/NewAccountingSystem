@@ -15,6 +15,7 @@
     "@iconify-json/lucide": "^1.2.168",
     "@internationalized/date": "^3.12.4",
     "@nuxt/ui": "^4.13.3",
+    "@tanstack/charts": "^1.5.0",
     "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.47"
@@ -31,6 +32,14 @@
     "vite": "^8.4.2",
     "vite-plugin-vue-devtools": "^8.2.1",
     "vue-eslint-parser": "^10.5.1"
+  },
+  "overrides": {
+    "archiver@8": {
+      "readdir-glob": "^4.0.1"
+    },
+    "@mapbox/node-pre-gyp@2": {
+      "tar": "^8.2.2"
+    }
   },
   "engines": {
     "node": "^22.18.0 || >=24.12.0"

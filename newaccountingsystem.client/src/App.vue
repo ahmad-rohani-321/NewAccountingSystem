@@ -1,15 +1,25 @@
 ﻿<script setup>
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watchEffect } from 'vue'
+import { useRouter } from '#imports'
+import { sectionPaths, sessionRedirect } from './routes'
 
 import { applySettings } from './preferences'
 import { t, uiLocale } from './locale'
 
 const session = ref(null)
+const router = useRouter()
+const removeGuard = router.beforeEach(to => {
+  const redirect = sessionRedirect(session.value, to)
+  if (redirect) return { ...redirect, replace: true }
+})
+onUnmounted(removeGuard)
 const AdminPanel = defineAsyncComponent(() => import('./AdminPanel.vue'))
 watchEffect(() => {
   document.documentElement.dir = uiLocale.value.dir
   document.documentElement.lang = uiLocale.value.code
-  document.title = t(session.value?.userName ? 'work' : 'signIn')
+  const name = router.currentRoute.value.name
+  document.title = session.value?.userName && Object.hasOwn(sectionPaths, name)
+    ? t(name) + ' · ' + t('work') : t('signIn')
 })
 
 const SettingsSetup = defineAsyncComponent(() => import('./SettingsSetup.vue'))
@@ -44,12 +54,14 @@ const fields = computed(() => (session.value?.setupRequired ? setupFields : logi
   help: field.name === 'recoveryCode' ? t('recoveryHelp') : field.help ? '6–128 · ' + t('passwordHelp') : undefined,
 })))
 
-async function refreshSession() {
+async function refreshSession(loggedOut = false) {
   error.value = ''
   try {
     const response = await fetch('/api/auth/session', { cache: 'no-store' })
     if (!response.ok) throw new Error()
     session.value = await response.json()
+    const redirect = sessionRedirect(session.value, router.currentRoute.value)
+    if (redirect) await router.replace(loggedOut === true ? { name: 'login' } : redirect)
     if (!session.value.setupRequired && !session.value.companyRequired && !session.value.settingsRequired) applySettings(session.value)
   } catch {
     session.value = null
@@ -71,7 +83,7 @@ async function submit(action, data = {}) {
       body: multipart ? data : JSON.stringify(data),
     })
     if (response.ok || response.status === 409 || (response.status === 401 && action !== 'login')) {
-      await refreshSession()
+      await refreshSession(action === 'logout' && response.ok)
     } else {
       const result = await response.json().catch(() => null)
       if (response.status === 400 && !result?.message) await refreshSession()
@@ -99,7 +111,7 @@ onUnmounted(() => window.removeEventListener('focus', syncSession))
 
 <template>
   <UApp :locale="uiLocale">
-    <AdminPanel v-if="authenticated" :key="session.userName" :session="session" :logout-error="error"
+    <AdminPanel v-if="authenticated && Object.hasOwn(sectionPaths, router.currentRoute.value.name)" :key="session.userName" :session="session" :logout-error="error"
       @logout="submit('logout')" @reload="refreshSession" />
     <UMain v-else class="grid min-h-dvh grid-rows-[1fr_auto_1fr] p-4 sm:p-6">
       <UColorModeSelect :aria-label="t('theme')" class="mb-6 place-self-start justify-self-end" />

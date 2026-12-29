@@ -11,12 +11,27 @@ public sealed class PanelAccess(ApplicationDbContext db)
     public static readonly Dictionary<string, PermissionCategory> Catalog = new()
     {
         ["journal"] = PermissionCategory.Accounting,
+        ["itemPrices"] = PermissionCategory.Accounting,
         ["items"] = PermissionCategory.Inventory,
         ["stock"] = PermissionCategory.Inventory,
+        ["stockHistory"] = PermissionCategory.Inventory,
+        ["minAlerts"] = PermissionCategory.Inventory,
         ["warehouses"] = PermissionCategory.Inventory,
+        ["categories"] = PermissionCategory.Inventory,
+        ["units"] = PermissionCategory.Inventory,
         ["accounts"] = PermissionCategory.People,
         ["sales"] = PermissionCategory.Sales,
         ["purchases"] = PermissionCategory.Purchases,
+        ["SalesDashboard"] = PermissionCategory.Reports,
+        ["PurchasesDashboard"] = PermissionCategory.Reports,
+        ["AccountBalancesDashboard"] = PermissionCategory.Reports,
+        ["BalanceSheet"] = PermissionCategory.Reports,
+        ["StockCard"] = PermissionCategory.Reports,
+        ["WarehouseActivity"] = PermissionCategory.Reports,
+        ["ItemTradeHistory"] = PermissionCategory.Reports,
+        ["PaymentRegister"] = PermissionCategory.Reports,
+        ["CreditTrades"] = PermissionCategory.Reports,
+        ["AccountStatement"] = PermissionCategory.Reports,
         ["activity"] = PermissionCategory.Reports,
         ["allRecords"] = PermissionCategory.Reports,
         ["settings"] = PermissionCategory.Settings,
@@ -30,7 +45,22 @@ public sealed class PanelAccess(ApplicationDbContext db)
     public async Task<HashSet<string>> For(ClaimsPrincipal principal)
     {
         if (principal.IsInRole(nameof(UserType.SuperAdmin))) return [.. Catalog.Keys];
-        return await Grants(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var grants = await Grants(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        if (!principal.IsInRole(nameof(UserType.Admin)))
+        {
+            grants.RemoveWhere(key => key switch
+            {
+                "SalesDashboard" => !principal.IsInRole(nameof(UserType.Seller)),
+                "PurchasesDashboard" => !principal.IsInRole(nameof(UserType.Purchaser)),
+                "AccountBalancesDashboard" => !principal.IsInRole(nameof(UserType.Accountant)),
+                "BalanceSheet" or "StockCard" or "WarehouseActivity" or "ItemTradeHistory" or
+                "PaymentRegister" or "CreditTrades" or "AccountStatement" => true,
+                _ => false
+            });
+        }
+        if (!principal.IsInRole(nameof(UserType.Admin)) && !principal.IsInRole(nameof(UserType.Seller)))
+            grants.Remove("sales");
+        return grants;
     }
 
     // CreatedByUserId identifies the grantor. Legacy rows without an explicit recipient grant no access.

@@ -54,14 +54,24 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
         await Count("purchases", db.Purchases.Where(x => all || x.CreatedByUserId == Actor));
         await Count("items", db.Items);
         await Count("accounts", db.Accounts);
-        await Count("stock", db.StockBalances);
+        if (InventoryController.Manager(User))
+            await Count("stock", db.StockBalances.Where(b => b.Quantity > 0)
+                .Select(b => new { b.ItemID, b.WarehouseID }).Distinct());
         await Count("warehouses", db.WareHouses);
         await Count("journal", db.JournalEntries.Where(x => all || x.CreatedByUserId == Actor));
         await Count("users", db.Users);
         await Count("activity", db.UserHistories.Where(x => all || x.CreatedByUserId == Actor));
         return Ok(new
         {
-            company, hasLogo = brand!.HasLogo, grants = grants.Append("messages"), counts, actor = Actor,
+            canCreateAccount = grants.Contains("accounts") && AccountsController.Finance(User),
+            canManageCurrencies = AccountsController.Finance(User),
+            canPostTransactions = grants.Contains("journal") && AccountsController.Finance(User),
+            canManageInventory = InventoryController.Manager(User),
+            company, hasLogo = brand!.HasLogo,
+            grants = grants.Where(key => key == "itemPrices" ? AccountsController.Finance(User) :
+                key is not ("stockHistory" or "stock" or "minAlerts") || InventoryController.Manager(User))
+                .Append("messages").Append("currencies"),
+            counts, actor = Actor,
             profile = await db.Users.Where(u => u.Id == Actor)
                 .Select(u => new { name = u.FirstName + " " + u.LastName, u.Email }).SingleAsync(),
             unread = await db.MessageDetails.CountAsync(m => m.Message!.ToUser == Actor && m.Message.CreatedByUserId == m.CreatedByUserId && m.CreatedByUserId != Actor && !m.IsRead),
@@ -73,10 +83,12 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
     }
 
     [HttpGet("records/{section}")]
-    public async Task<IActionResult> Records(string section, [FromQuery] int page = 1, [FromQuery] string? search = null)
+    public async Task<IActionResult> Records(string section, [FromQuery] int page = 1, [FromQuery] string? search = null,
+        [FromQuery] int? accountType = null, [FromQuery] string? sort = null, [FromQuery] bool descending = true)
     {
         var grants = await access.For(User);
         if (!grants.Contains(section)) return Forbid();
+        if (section == "stock" && !InventoryController.Manager(User)) return Forbid();
         if (page is < 1 or > 1000000 || search?.Length > 120) return BadRequest();
         var term = search?.Trim().ToLowerInvariant() ?? "";
         bool all = grants.Contains("allRecords");
@@ -84,6 +96,50 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
         {
             const int size = 15;
             return Ok(new { total = await query.CountAsync(), rows = await query.Skip((page - 1) * size).Take(size).ToListAsync() });
+        }
+        if (section is "warehouses" or "categories" or "units")
+        {
+            var records = section switch
+            {
+                "warehouses" => db.WareHouses.Select(x => new { x.ID, x.Name, x.Description, x.IsActive }),
+                "categories" => db.Categories.Select(x => new { x.ID, x.Name, x.Description, x.IsActive }),
+                _ => db.Units.Select(x => new { x.ID, x.Name, x.Description, x.IsActive })
+            };
+            if (term.Length > 0)
+                records = records.Where(x => (x.ID.ToString() + " " + x.Name + " " + x.Description).ToLower().Contains(term));
+            var ordered = sort switch
+            {
+                null or "id" => sort != null && descending ? records.OrderByDescending(x => x.ID) : records.OrderBy(x => x.ID),
+                "name" => descending ? records.OrderByDescending(x => x.Name.ToLower()) : records.OrderBy(x => x.Name.ToLower()),
+                "description" => descending ? records.OrderByDescending(x => x.Description.ToLower()) : records.OrderBy(x => x.Description.ToLower()),
+                "isActive" => descending ? records.OrderByDescending(x => x.IsActive) : records.OrderBy(x => x.IsActive),
+                _ => null
+            };
+            return ordered == null ? BadRequest() : await List(ordered.ThenBy(x => x.ID));
+        }
+        if (section == "accounts")
+        {
+            var types = await db.AccountTypes.OrderBy(t => t.ID).Select(t => t.ID).ToListAsync();
+            if (accountType.HasValue && !types.Contains(accountType.Value)) return BadRequest();
+            var accounts = db.Accounts.AsNoTracking();
+            if (accountType.HasValue) accounts = accounts.Where(x => x.AccountTypeID == accountType.Value);
+            if (term.Length > 0) accounts = accounts.Where(x => (x.Name + " " + x.Code).ToLower().Contains(term));
+            var ordered = sort switch
+            {
+                null => accounts.OrderByDescending(x => x.ID),
+                "name" => descending ? accounts.OrderByDescending(x => x.Name!.ToLower()) : accounts.OrderBy(x => x.Name!.ToLower()),
+                "code" => descending ? accounts.OrderByDescending(x => x.Code!.ToLower()) : accounts.OrderBy(x => x.Code!.ToLower()),
+                "accountType" => descending ? accounts.OrderByDescending(x => x.AccountTypeID) : accounts.OrderBy(x => x.AccountTypeID),
+                "isActive" => descending ? accounts.OrderByDescending(x => x.IsActive) : accounts.OrderBy(x => x.IsActive),
+                "date" => descending ? accounts.OrderByDescending(x => x.CreationDate) : accounts.OrderBy(x => x.CreationDate),
+                _ => null
+            };
+            if (ordered == null) return BadRequest();
+            const int size = 15;
+            var rows = await ordered.ThenByDescending(x => x.ID).Skip((page - 1) * size).Take(size)
+                .Select(x => new { x.ID, x.Name, x.Code, accountType = x.AccountTypeID, x.IsActive, date = x.CreationDate })
+                .ToListAsync();
+            return Ok(new { types, total = await accounts.CountAsync(), rows });
         }
         if (section == "users")
         {
@@ -105,12 +161,8 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
         {
             "items" => await List(db.Items.Where(x => (x.NativeName + " " + x.SKU + " " + x.AliasName).ToLower().Contains(term))
                 .OrderByDescending(x => x.ID).Select(x => new { name = x.NativeName, sku = x.SKU, category = x.Category!.Name, x.MinimumQuantity, x.IsActive })),
-            "warehouses" => await List(db.WareHouses.Where(x => x.Name.ToLower().Contains(term))
-                .OrderBy(x => x.Name).ThenBy(x => x.ID).Select(x => new { x.Name, x.Description, x.IsActive })),
             "stock" => await List(db.StockBalances.Where(x => (x.Item!.NativeName + " " + x.Warehouse!.Name + " " + x.Item.SKU).ToLower().Contains(term))
                 .OrderByDescending(x => x.ID).Select(x => new { name = x.Item!.NativeName, sku = x.Item.SKU, warehouse = x.Warehouse!.Name, x.Quantity })),
-            "accounts" => await List(db.Accounts.Where(x => (x.Name + " " + x.Code).ToLower().Contains(term))
-                .OrderByDescending(x => x.ID).Select(x => new { x.Name, x.Code, x.IsActive, date = x.CreationDate })),
             "journal" => await List(db.JournalEntries.Where(x => (all || x.CreatedByUserId == Actor) &&
                     (x.AccountBalance!.Account!.Name + " " + x.Remarks).ToLower().Contains(term))
                 .OrderByDescending(x => x.ID).Select(x => new { date = x.CreationDate, account = x.AccountBalance!.Account!.Name,

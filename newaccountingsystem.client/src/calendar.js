@@ -1,4 +1,4 @@
-﻿import { GregorianCalendar, PersianCalendar, parseDate, toCalendar } from '@internationalized/date'
+﻿import { CalendarDate, GregorianCalendar, PersianCalendar, parseDate, toCalendar } from '@internationalized/date'
 
 const calendars = { gregory: new GregorianCalendar(), persian: new PersianCalendar() }
 const months = {
@@ -23,4 +23,16 @@ export function formatDate(date, language, includeDay = true) {
       .format(date.toDate(timeZone))
   const heading = month + ' ' + number.format(date.year)
   return includeDay ? number.format(date.day) + ' ' + heading : heading
+}
+
+const pad = n => String(n).padStart(2, '0')
+export function dateText(d) {
+  return [String(d.year).padStart(4, '0'), pad(d.month), pad(d.day)].join('-')
+}
+export function readDate(text, system) {
+  const value = text.trim().replace(/[۰-۹٠-٩]/g, d => String(d.charCodeAt(0) & 15))
+  if (!/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(value)) return
+  const [y, m, d] = value.split(/[-/]/).map(Number)
+  const date = new CalendarDate(calendarDate('2000-01-01', system).calendar, y, m, d)
+  if (date.year === y && date.month === m && date.day === d && date.toString().length === 10) return date
 }

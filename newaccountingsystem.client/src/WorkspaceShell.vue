@@ -14,12 +14,15 @@ const can = key => props.panel?.grants.includes(key)
 const name = computed(() => props.panel?.profile?.name?.trim() || props.session.userName)
 const groups = [
   ['accounts', 'i-lucide-user-round', ['accounts']],
-  ['Inventory', 'i-lucide-warehouse', ['items', 'warehouses', 'stock']],
-  ['Accounting', 'i-lucide-book-open', ['journal']],
-  ['Purchases', 'i-lucide-shopping-cart', ['purchases']],
-  ['Sales', 'i-lucide-receipt-text', ['sales']],
-  ['Reports', 'i-lucide-chart-no-axes-combined', ['activity']],
-  ['Settings', 'i-lucide-settings', ['settings', 'users']],
+  ['Inventory', 'i-lucide-warehouse', ['items', 'inventorySetup', 'stock', 'stockHistory', 'minAlerts']],
+  ['Accounting', 'i-lucide-book-open', ['journal', 'itemPrices']],
+  ['Purchases', 'i-lucide-shopping-cart', ['purchases', 'newPurchase']],
+  ['Sales', 'i-lucide-receipt-text', ['sales', 'newSale']],
+  ['Reports', 'i-lucide-chart-no-axes-combined', [
+    'SalesDashboard', 'PurchasesDashboard', 'AccountBalancesDashboard', 'BalanceSheet',
+    'StockCard', 'WarehouseActivity', 'ItemTradeHistory', 'PaymentRegister', 'CreditTrades', 'AccountStatement', 'activity',
+  ]],
+  ['Settings', 'i-lucide-settings', ['settings', 'currencies', 'users']],
 ]
 function go(key) {
   dialog.value = ''
@@ -29,7 +32,8 @@ function go(key) {
 function page(key) {
   return {
     label: t(key), icon: 'i-lucide-' + props.icons[key], active: props.section === key,
-    onSelect: () => go(key),
+    to: { name: key },
+    onSelect: () => { mobile.value = false; dialog.value = '' },
   }
 }
 const navigation = computed(() => {

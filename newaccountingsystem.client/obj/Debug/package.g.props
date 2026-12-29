@@ -14,6 +14,7 @@
     <PackageJsonDependenciesIconifyJsonLucide Condition="$(PackageJsonDependenciesIconifyJsonLucide) == ''">^1.2.168</PackageJsonDependenciesIconifyJsonLucide>
     <PackageJsonDependenciesInternationalizedDate Condition="$(PackageJsonDependenciesInternationalizedDate) == ''">^3.12.4</PackageJsonDependenciesInternationalizedDate>
     <PackageJsonDependenciesNuxtUi Condition="$(PackageJsonDependenciesNuxtUi) == ''">^4.13.3</PackageJsonDependenciesNuxtUi>
+    <PackageJsonDependenciesTanstackCharts Condition="$(PackageJsonDependenciesTanstackCharts) == ''">^1.5.0</PackageJsonDependenciesTanstackCharts>
     <PackageJsonDependenciesNuxt Condition="$(PackageJsonDependenciesNuxt) == ''">^4.7.1</PackageJsonDependenciesNuxt>
     <PackageJsonDependenciesTailwindcss Condition="$(PackageJsonDependenciesTailwindcss) == ''">^4.3.5</PackageJsonDependenciesTailwindcss>
     <PackageJsonDependenciesVue Condition="$(PackageJsonDependenciesVue) == ''">^3.5.47</PackageJsonDependenciesVue>
@@ -28,6 +29,8 @@
     <PackageJsonDevdependenciesVite Condition="$(PackageJsonDevdependenciesVite) == ''">^8.4.2</PackageJsonDevdependenciesVite>
     <PackageJsonDevdependenciesVitePluginVueDevtools Condition="$(PackageJsonDevdependenciesVitePluginVueDevtools) == ''">^8.2.1</PackageJsonDevdependenciesVitePluginVueDevtools>
     <PackageJsonDevdependenciesVueEslintParser Condition="$(PackageJsonDevdependenciesVueEslintParser) == ''">^10.5.1</PackageJsonDevdependenciesVueEslintParser>
+    <PackageJsonOverridesArchiver8ReaddirGlob Condition="$(PackageJsonOverridesArchiver8ReaddirGlob) == ''">^4.0.1</PackageJsonOverridesArchiver8ReaddirGlob>
+    <PackageJsonOverridesMapboxNodePreGyp2Tar Condition="$(PackageJsonOverridesMapboxNodePreGyp2Tar) == ''">^8.2.2</PackageJsonOverridesMapboxNodePreGyp2Tar>
     <PackageJsonEnginesNode Condition="$(PackageJsonEnginesNode) == ''">^22.18.0 || &gt;=24.12.0</PackageJsonEnginesNode>
   </PropertyGroup>
 </Project>

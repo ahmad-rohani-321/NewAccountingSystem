@@ -2,6 +2,7 @@
 import path from 'path';
 import child_process from 'child_process';
 import { env } from 'process';
+import { authPaths, sectionPaths } from './src/routes.js'
 
 const baseFolder =
     env.APPDATA !== undefined && env.APPDATA !== ''
@@ -36,14 +37,29 @@ const target = env.ASPNETCORE_HTTPS_PORT ? `https://localhost:${env.ASPNETCORE_H
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   ssr: false,
+  pages: true,
+  hooks: {
+    'pages:extend'(pages) {
+      const index = pages.findIndex(page => page.path === '/')
+      const file = pages[index]?.file ?? path.resolve('app/pages/index.vue')
+      pages.splice(index < 0 ? pages.length : index, index < 0 ? 0 : 1, ...Object.entries({ ...authPaths, ...sectionPaths })
+        .map(([name, path]) => ({ name, path, file })))
+      pages.push({ name: 'unknown', path: '/:pathMatch(.*)*', file })
+    },
+  },
   modules: ['@nuxt/ui'],
   ui: { fonts: false },
   icon: {
     provider: 'none',
     clientBundle: {
       scan: { globInclude: ['src/**/*.vue', 'src/**/*.js'] },
-      icons: ['house', 'receipt-text', 'shopping-cart', 'book-open', 'package', 'boxes',
-        'warehouse', 'contact-round', 'history', 'users', 'settings-2'].map(icon => 'lucide:' + icon)
+      // Page icons are composed dynamically in WorkspaceShell and AdminPanel.
+      icons: [
+        'house', 'messages-square', 'contact-round', 'package', 'warehouse', 'boxes',
+        'history', 'triangle-alert', 'book-open', 'tags', 'shopping-cart', 'shopping-bag',
+        'receipt-text', 'shopping-basket', 'settings-2', 'coins', 'users',
+        'chart-column-increasing', 'chart-column', 'wallet', 'scale', 'clipboard-list', 'banknote', 'hand-coins', 'file-text',
+      ].map(icon => 'lucide:' + icon)
     }
   },
   appConfig: { ui: { colors: { primary: 'teal', neutral: 'zinc' } } },
