@@ -1,10 +1,12 @@
 <script setup>
 import { computed } from 'vue'
-import { t } from './locale'
+import { localized, t } from './locale'
+import { language } from './preferences'
 import { reportDate, reportNumber } from './reportFormat'
 
-const props = defineProps({ title: String, columns: Array, rows: Array })
-const headers = computed(() => props.columns.map((key, i) => ({ accessorKey: 'c' + i, header: t(key) })))
+const props = defineProps({ title: String, columns: Array, rows: Array, context: String })
+const heading = key => localized(key, language.value, props.title === 'journalActivity' ? undefined : props.context)
+const headers = computed(() => props.columns.map((key, i) => ({ accessorKey: 'c' + i, header: heading(key) })))
 function cell(key, value) {
   if (value == null) return '—'
   if (key === 'date') return reportDate(value)
@@ -20,7 +22,7 @@ const data = computed(() => props.rows.map(row => Object.fromEntries(
 <template>
   <UCard class="min-w-0 overflow-hidden bg-elevated" :ui="{ body: 'p-0 sm:p-0', header: 'flex justify-between items-center gap-2' }">
     <template v-if="title" #header>
-      <UPageCard variant="naked" :title="t(title)" />
+      <UPageCard variant="naked" :title="heading(title)" />
       <UBadge color="neutral" variant="soft" :label="reportNumber(rows.length)" />
     </template>
     <UPageList v-if="columns.length > 4 && data.length" class="sm:hidden print:hidden" divide>

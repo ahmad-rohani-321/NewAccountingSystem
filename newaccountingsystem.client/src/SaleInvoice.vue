@@ -10,7 +10,7 @@ defineEmits(['close', 'newSale'])
 const invoice = props.data
 const company = invoice.company || {}
 const locale = languageCodes[invoice.settings.InvoiceLanguage] || 'en'
-const label = key => localized(key, locale)
+const label = key => localized(key, locale, 'invoice')
 const digits = value => String(value).replace(/\d/g, digit => locale === 'en' ? digit : '۰۱۲۳۴۵۶۷۸۹'[digit])
 const date = digits(dateText(calendarDate(invoice.date, invoice.settings.InvoiceDate === 'HJ' ? 'persian' : 'gregory')))
 const paper = invoice.settings.SaleInvoicePrintPageType
@@ -25,7 +25,7 @@ const rows = invoice.lines.map((line, index) => ({
   unitPrice: format(line.unitPrice), totalAmount: format(line.totalAmount),
 }))
 const columns = ['id', 'item', 'unitPrice', 'quantity', 'totalAmount', 'remarks']
-  .map(accessorKey => ({ accessorKey, header: accessorKey === 'id' ? '#' : label(accessorKey) }))
+  .map(accessorKey => ({ accessorKey, header: accessorKey === 'id' ? '#' : localized(accessorKey, locale, 'invoiceLine') }))
 useHead({ style: [{ key: 'sale-paper', textContent: thermal
   ? '@page { size: auto; margin: 2mm }'
   : '@page { size: ' + (paper === 'A5' ? 'A5' : 'A4') + '; margin: 9mm }' }] })

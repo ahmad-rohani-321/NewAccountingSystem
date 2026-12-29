@@ -3,7 +3,7 @@ import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { today } from '@internationalized/date'
 import { calendarDate, dateText, readDate, timeZone } from './calendar'
 import { language, calendar } from './preferences'
-import { t } from './locale'
+import { localized, t } from './locale'
 import StockDate from './StockDate.vue'
 import ReportTable from './ReportTable.vue'
 import ReportDashboard from './ReportDashboard.vue'
@@ -40,7 +40,7 @@ watch(calendar, (current, previous) => {
 const periods = computed(() => Object.entries({
   ...(credit ? { all: 'reportAll' } : {}), today: 'today', week: 'reportWeek', month: 'reportMonth',
   sixMonths: 'reportSix', year: 'reportYear', ...(sheet ? { date: 'reportDate' } : {}), custom: 'reportCustom',
-}).map(([value, label]) => ({ value, label: t(label) })))
+}).map(([value, label]) => ({ value, label: localized(label, language.value, name) })))
 const dateFields = computed(() => filters.period === 'custom' ? dates : filters.period === 'date' ? ['endDate'] : [])
 const menus = computed(() => {
   const o = options.value

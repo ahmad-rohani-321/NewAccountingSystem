@@ -23,9 +23,9 @@ const copy = {
   },
   ps: {
     title: 'د سیسټم او بل تنظیمات', systemLanguage: 'د سیسټم ژبه', invoiceLanguage: 'د بل ژبه',
-    systemDate: 'د سیسټم کلیزه', invoiceDate: 'د بل کلیزه', saleInvoicePrintPageType: 'د پلور بل د کاغذ اندازه',
+    systemDate: 'د سیسټم جنتري', invoiceDate: 'د بل جنتري', saleInvoicePrintPageType: 'د فروش د بل د کاغذ اندازه',
     gregorian: 'میلادي', hijri: 'لمریزه هجري', thermal: 'حرارتي',
-    save: 'تنظیمات بشپړ کړئ', logout: 'وتل', error: 'تنظیمات خوندي نه شول. بیا هڅه وکړئ.',
+    save: 'تنظیمات ثبت کړئ', logout: 'وتل', error: 'تنظیمات ثبت نه سول. بیا ځلي کوښښ وکړئ.',
   },
   fa: {
     title: 'تنظیمات سیستم و بل', systemLanguage: 'زبان سیستم', invoiceLanguage: 'زبان بل',

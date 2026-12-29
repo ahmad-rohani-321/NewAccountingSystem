@@ -1,12 +1,14 @@
 <script setup>
 import { computed } from 'vue'
-import { t } from './locale'
+import { localized, t } from './locale'
+import { language } from './preferences'
 import { reportDate, reportNumber } from './reportFormat'
 import ReportTable from './ReportTable.vue'
 import ReportChart from './ReportChart.vue'
 
 const props = defineProps({ data: Object, report: String })
 const sales = props.report === 'SalesDashboard'
+const heading = key => localized(key, language.value, props.report)
 const accounts = computed(() => {
   const groups = new Map()
   const series = new Map()
@@ -73,17 +75,17 @@ const tables = computed(() => {
   <template v-else>
     <UBadge variant="subtle" dir="ltr" icon="i-lucide-calendar-days" :label="reportDate(data.startDate) + ' — ' + reportDate(data.endDate)" />
     <UPageGrid class="grid-cols-2 lg:grid-cols-4 gap-3">
-      <UPageCard v-for="[key, icon] in metrics" :key="key" :icon="icon" :title="reportNumber(data[key])" :description="t(key)"
+      <UPageCard v-for="[key, icon] in metrics" :key="key" :icon="icon" :title="reportNumber(data[key])" :description="heading(key)"
         :ui="{ title: 'text-2xl tabular-nums', container: 'p-4 sm:p-5' }" />
     </UPageGrid>
     <ReportChart :title="sales ? 'salesTrend' : 'purchaseTrend'" :rows="trend"
-      :categories="[{ key: 'count', label: t(sales ? 'sales' : 'purchases') }]" />
+      :categories="[{ key: 'count', label: heading(sales ? 'sales' : 'purchases') }]" />
     <UPageGrid v-if="data.currencySummary.length" class="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
       <UPageCard v-for="row in data.currencySummary" :key="row.currencyID" variant="subtle"
         :title="reportNumber(sales ? row.profit : row.totalAmount)" :description="t(sales ? 'profit' : 'totalAmount') + ' · ' + row.currencyName" />
     </UPageGrid>
     <UPageGrid class="grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-      <ReportTable v-for="(table, i) in tables" :key="table.title" v-bind="table" :class="[0, 5].includes(i) ? 'lg:col-span-2' : ''" />
+      <ReportTable v-for="(table, i) in tables" :key="table.title" v-bind="table" :context="report" :class="[0, 5].includes(i) ? 'lg:col-span-2' : ''" />
     </UPageGrid>
   </template>
 </template>

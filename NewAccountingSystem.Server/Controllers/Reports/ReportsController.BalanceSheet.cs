@@ -17,7 +17,7 @@ public partial class ReportsController
         {
             1 => L("Cash", "تجرۍ", "صندوق"),
             2 => L("Bank", "بانک", "بانک"),
-            3 => L("Customer", "پېرودونکی", "مشتری"),
+            3 => L("Customer", "پیریدونکی", "مشتری"),
             4 => L("Supplier", "عرضه کوونکی", "عرضه‌کننده"),
             5 => L("Customer and supplier", "معامله کوونکی", "مشتری و عرضه‌کننده"),
             8 => L("Shareholder", "شریک", "شریک"),

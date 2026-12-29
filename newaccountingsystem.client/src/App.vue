@@ -3,8 +3,8 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watchEffec
 import { useRouter } from '#imports'
 import { sectionPaths, sessionRedirect } from './routes'
 
-import { applySettings } from './preferences'
-import { t, uiLocale } from './locale'
+import { applySettings, language } from './preferences'
+import { localized, t, uiLocale } from './locale'
 
 const session = ref(null)
 const router = useRouter()
@@ -132,7 +132,7 @@ onUnmounted(() => window.removeEventListener('focus', syncSession))
             :description="t(session.setupRequired ? 'initial' : 'access')"
             icon="i-lucide-book-open"
             :fields="fields"
-            :submit="{ label: t(session.setupRequired ? 'create' : 'signIn') }"
+            :submit="{ label: localized(session.setupRequired ? 'create' : 'signIn', language, 'login') }"
             :loading="busy"
             @submit="submit(session.setupRequired ? 'setup' : 'login', $event.data)"
           />
