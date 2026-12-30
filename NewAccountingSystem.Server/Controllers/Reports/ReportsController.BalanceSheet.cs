@@ -65,14 +65,16 @@ public partial class ReportsController
                 (rates[currency.ID].FirstOrDefault(x => x.CreationDate < cutoff)?.CurrencyExchangeRate ?? 0) <= 0))
             return BadRequest("reportNoRate");
 
-        var journal = await _context.JournalEntries.AsNoTracking().Where(x => x.CreationDate < end)
+        // Control balances mirror the individual accounts already included in the statement.
+        var journal = await _context.JournalEntries.AsNoTracking().Where(x => x.CreationDate < end &&
+                x.Account!.AccountTypeID != 12 && x.Account.AccountTypeID != 13)
             .Select(x => new
             {
-                x.CreationDate, x.Credit, x.Debit, x.TransactionTypeID, x.AccountBalance!.CurrencyID,
+                x.CreationDate, x.Credit, x.Debit, x.TransactionTypeID, x.CurrencyID,
                 // Opening entries can store a negative amount in Debit. Their signed Balance is authoritative.
                 Movement = x.TransactionTypeID == 1 ? x.Balance : x.Credit - x.Debit,
-                x.AccountBalance!.AccountID, x.AccountBalance!.Account!.Code, x.AccountBalance!.Account!.Name,
-                x.AccountBalance!.Account!.AccountTypeID, Group = x.AccountBalance!.Account!.AccountType!.Name
+                x.AccountID, x.Account!.Code, x.Account!.Name,
+                x.Account!.AccountTypeID, Group = x.Account!.AccountType!.Name
             }).ToListAsync(cancellationToken);
         var profits = await _context.SalesDetails.AsNoTracking()
             .Where(x => !x.Sale!.IsHolded && !x.Sale!.IsRefunded && x.Sale!.CreationDate < end)
@@ -167,7 +169,6 @@ public partial class ReportsController
             foreach (var account in entries.Where(x => x.AccountTypeID is 6 or 7 or 11)
                          .GroupBy(x => new { x.Code, x.Name, x.AccountTypeID }))
             {
-                // Nominal income and expense accounts receive a second same-account offset posting.
                 Add("equity", earnings, account.Key.Name, account.Key.Code, account.Sum(x => ToMain(
                     account.Key.AccountTypeID == 6 ? x.Debit : account.Key.AccountTypeID == 7 ? -x.Credit : x.Debit - x.Credit,
                     x.CurrencyID, x.CreationDate.AddTicks(1))));

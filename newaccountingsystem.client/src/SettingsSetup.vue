@@ -8,6 +8,9 @@ const props = defineProps({ settings: { type: Object, required: true }, token: S
 const emit = defineEmits(['save', 'logout', 'reload'])
 const currencyBusy = ref(false)
 const state = reactive({ ...props.settings })
+if (!props.editing) {
+  state.systemLanguage = Object.keys(languageCodes).find(code => languageCodes[code] === language.value) ?? state.systemLanguage
+}
 const locale = ref(language.value)
 watch(() => props.settings, (next, previous) => {
   if (JSON.stringify(next) === JSON.stringify(previous)) return

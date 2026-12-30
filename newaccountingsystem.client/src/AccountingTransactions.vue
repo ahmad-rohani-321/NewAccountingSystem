@@ -21,7 +21,7 @@ const sort = ref('')
 const descending = ref(false)
 const dates = ['startDate', 'endDate']
 const filters = reactive({ accountId: 0, currencyId: 0, startDate: '', endDate: '' })
-const keys = ['date', 'account', 'currency', 'transactionType', ...amounts, 'remarks', 'document']
+const keys = ['date', 'account', 'referencedAccount', 'currency', 'transactionType', ...amounts, 'remarks', 'document']
 const columns = computed(() => keys.map(accessorKey => ({ accessorKey, header: t(accessorKey) })))
 watch(calendar, (system, previous) => {
   for (const key of dates) {
@@ -123,6 +123,7 @@ watch(() => props.panel, () => run(true), { immediate: true })
         <template #footer>
           <UBadge color="neutral" variant="soft" :label="'#' + row.id" />
           <UBadge variant="subtle" :label="row.transactionType" />
+          <UBadge variant="outline" :label="t('referencedAccount') + ' · ' + row.referencedAccount" />
           <UBadge v-for="key in amounts" :key="key" color="neutral" variant="subtle" :label="t(key) + ' ' + row[key] + ' ' + row.currency" />
           <UButton v-if="row.document" size="xs" variant="link" :label="t('document')" @click="documentUrl = row.document" />
           <UBadge color="neutral" variant="soft" dir="ltr" :label="row.date" />

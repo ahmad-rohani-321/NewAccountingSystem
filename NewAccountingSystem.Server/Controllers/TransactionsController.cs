@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NewAccountingSystem.Server.Data;
+using NewAccountingSystem.Server.Services;
 using NewAccountingSystem.Server.Models.Accounting;
 using NewAccountingSystem.Server.Models.Accounts;
 using NewAccountingSystem.Server.Models.Identity;
@@ -26,8 +27,8 @@ public sealed class TransactionsController(ApplicationDbContext db, PanelAccess 
     // The choices on the reference entry form are narrower than the general journal type list.
     private static int[] CreditTypes(int debit) => debit switch
     {
-        1 or 2 => [1, 2, 3, 4, 5, 7, 8, 9],
-        3 or 4 or 5 => [1, 2, 3, 4, 5],
+        1 or 2 => [1, 2, 3, 4, 5, 7, 8, 9, 10],
+        3 or 4 or 5 or 10 => [1, 2, 3, 4, 5, 10],
         6 or 8 or 9 => [1, 2],
         _ => []
     };
@@ -36,7 +37,7 @@ public sealed class TransactionsController(ApplicationDbContext db, PanelAccess 
     {
         (1, 1 or 2) => (4, 3),
         (2, 1 or 2) => (3, 4),
-        (3 or 4 or 5, 3 or 4 or 5) => (11, 11),
+        (3 or 4 or 5 or 10, 3 or 4 or 5 or 10) => (11, 11),
         (6, 1 or 2) => (13, 13),
         (1 or 2, 7) => (14, 14),
         _ => (4, 3)
@@ -68,16 +69,18 @@ public sealed class TransactionsController(ApplicationDbContext db, PanelAccess 
         var from = TimeZoneInfo.ConvertTimeToUtc(start.Value.ToDateTime(TimeOnly.MinValue), Kabul);
         var until = TimeZoneInfo.ConvertTimeToUtc(end.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), Kabul);
         var query = Visible(rights).Where(j => j.CreationDate >= from && j.CreationDate < until);
-        if (accountId > 0) query = query.Where(j => j.AccountBalance!.AccountID == accountId);
-        if (currencyId > 0) query = query.Where(j => j.AccountBalance!.CurrencyID == currencyId);
+        if (accountId > 0) query = query.Where(j => j.AccountID == accountId);
+        if (currencyId > 0) query = query.Where(j => j.CurrencyID == currencyId);
         var rows = await query.OrderBy(j => j.ID).Select(j => new
         {
-            j.ID, j.CreationDate, account = j.AccountBalance!.Account!.Name, currency = j.AccountBalance.Currency!.CurrencyName,
+            j.ID, j.CreationDate, account = j.Account!.Name, referencedAccount = j.ReferencedAccount!.Name,
+            j.AccountID, j.ReferencedAccountId, j.CurrencyID, currency = j.Currency!.CurrencyName,
             type = j.TransactionTypeID, typeName = j.TransactionType!.TypeName, j.Credit, j.Debit, j.Balance, j.Remarks, j.ChequePhoto
         }).ToListAsync(ct);
         return Ok(rows.Select(j => new
         {
-            j.ID, date = DateTime.SpecifyKind(j.CreationDate, DateTimeKind.Utc), j.account, j.currency, j.type, j.typeName,
+            j.ID, date = DateTime.SpecifyKind(j.CreationDate, DateTimeKind.Utc), j.account, j.referencedAccount,
+            j.AccountID, j.ReferencedAccountId, j.CurrencyID, j.currency, j.type, j.typeName,
             credit = Number(j.Credit), debit = Number(j.Debit), balance = Number(j.Balance), j.Remarks,
             document = string.IsNullOrEmpty(j.ChequePhoto) ? null : $"/api/transactions/{j.ID}/document"
         }));
@@ -113,9 +116,10 @@ public sealed class TransactionsController(ApplicationDbContext db, PanelAccess 
         var cr = await Rate(creditCurrency, ct);
         try
         {
-            var converted = Math.Round(amount / (dr / cr), 3);
+            var converted = debitCurrency == creditCurrency ? amount : Math.Round(amount / (dr / cr), 3);
             return Ok(new
             {
+                debitAfter = Number(debit - amount), creditAfter = Number(credit + converted),
                 debit = Number(debit), credit = Number(credit), converted = Number(converted),
                 debitRate = Number(dr), creditRate = Number(cr)
             });
@@ -150,55 +154,27 @@ public sealed class TransactionsController(ApplicationDbContext db, PanelAccess 
         var now = DateTime.UtcNow;
         var recorded = input.Date.Value == DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, Kabul)) ? now :
             TimeZoneInfo.ConvertTimeToUtc(input.Date.Value.ToDateTime(TimeOnly.MinValue), Kabul);
-        AccountBalance NewBalance(int account, int currency) => new()
-        {
-            AccountID = account, CurrencyID = currency, CreatedByUserId = actor, CreationDate = now
-        };
-        var from = await FindBalance(debit.ID, input.DebitCurrency, ct) ?? NewBalance(debit.ID, input.DebitCurrency);
-        var to = await FindBalance(credit.ID, input.CreditCurrency, ct) ?? NewBalance(credit.ID, input.CreditCurrency);
+        var from = await FindBalance(debit.ID, input.DebitCurrency, ct);
         var dr = await Rate(input.DebitCurrency, ct);
         var cr = await Rate(input.CreditCurrency, ct);
         var types = Types(debit.AccountTypeID, credit.AccountTypeID);
         var shares = debit.AccountTypeID == 8 || credit.AccountTypeID == 8;
         var photo = input.Image == null ? "" : Guid.NewGuid().ToString("N") + Path.GetExtension(input.Image.FileName).ToLowerInvariant();
-        var entries = new List<JournalEntry>();
-        void Add(AccountBalance balance, int type, decimal debitAmount, decimal creditAmount)
-        {
-            entries.Add(new JournalEntry
-            {
-                AccountBalance = balance, Balance = balance.Balance, TransactionTypeID = type,
-                Debit = debitAmount, Credit = creditAmount, CreatedByUserId = actor, CreationDate = recorded,
-                Remarks = input.Remarks, ChequePhoto = photo
-            });
-        }
+        JournalEntry[] entries;
         try
         {
-            // The reference cash/bank availability check uses the inverse of the posting ratio.
-            if (debit.AccountTypeID is 1 or 2 && from.Balance < input.Amount / (cr / dr))
+            if (dr <= 0 || cr <= 0) return BadRequest(new { error = "transactionRate" });
+            if (debit.AccountTypeID is 1 or 2 && (from?.Balance ?? 0) < input.Amount)
                 return BadRequest(new { error = "transactionFunds" });
-            var converted = Math.Round(input.Amount / (dr / cr), 3);
-            from.Balance -= input.Amount;
-            Add(from, types.Debit, input.Amount, 0);
-            if (debit.AccountTypeID == 6)
-            {
-                from.Balance += input.Amount;
-                Add(from, types.Debit, 0, input.Amount);
-            }
-            to.Balance += converted;
-            Add(to, types.Credit, 0, converted);
-            if (credit.AccountTypeID == 7)
-            {
-                // The expense offset changes the balance by the original amount.
-                to.Balance -= input.Amount;
-                Add(to, types.Credit, converted, 0);
-            }
+            var converted = input.DebitCurrency == input.CreditCurrency
+                ? input.Amount : Math.Round(input.Amount / (dr / cr), 3);
+            if (converted <= 0) return BadRequest(new { error = "transactionRate" });
+            entries = await new JournalLedger(db, actor).Post(
+                new(debit.ID, input.DebitCurrency, input.Amount, types.Debit),
+                new(credit.ID, input.CreditCurrency, converted, types.Credit),
+                input.Remarks, recorded, photo, ct);
         }
         catch (ArithmeticException) { return BadRequest(new { error = "transactionRate" }); }
-        // Resolve new foreign keys first so EF inserts the journal lines in posting order.
-        if (to.ID == 0) db.AccountBalances.Add(to);
-        if (from.ID == 0) db.AccountBalances.Add(from);
-        if (to.ID == 0 || from.ID == 0) await db.SaveChangesAsync(ct);
-        db.JournalEntries.AddRange(entries);
         db.UserHistories.Add(new UserHistory
         {
             CreatedByUserId = actor, CreationDate = now, ModelName = shares ? "shareTransfer" : "journal",

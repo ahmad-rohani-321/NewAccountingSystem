@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NewAccountingSystem.Server.Data;
 using NewAccountingSystem.Server.Models;
-using NewAccountingSystem.Server.Models.Accounting;
+using NewAccountingSystem.Server.Services;
 using NewAccountingSystem.Server.Models.Accounts;
 using NewAccountingSystem.Server.Models.Identity;
 
@@ -169,21 +169,12 @@ public sealed class AccountsController(ApplicationDbContext db, PanelAccess acce
             details.NIC = contact.Nic?.Trim() ?? string.Empty;
         }
 
-        foreach (var entry in entries.Where(e => e.Amount != 0))
+        if (entries.Any(e => e.Amount != 0))
         {
-            var balance = new AccountBalance
-            {
-                Account = account, CurrencyID = entry.CurrencyId, Balance = entry.Amount,
-                CreatedByUserId = actor, CreationDate = now
-            };
-            // Preserve the signed opening debit convention of the reference ledger.
-            db.JournalEntries.Add(new JournalEntry
-            {
-                AccountBalance = balance, TransactionTypeID = 1, Balance = entry.Amount,
-                Credit = Math.Max(0m, entry.Amount), Debit = Math.Min(0m, entry.Amount),
-                Remarks = string.Empty, ChequePhoto = string.Empty,
-                CreatedByUserId = actor, CreationDate = now
-            });
+            await db.SaveChangesAsync(ct);
+            var ledger = new JournalLedger(db, actor);
+            foreach (var entry in entries.Where(e => e.Amount != 0))
+                await ledger.Offset(account.ID, entry.CurrencyId, entry.Amount, 1, string.Empty, now, ct);
         }
         db.UserHistories.Add(new UserHistory
         {

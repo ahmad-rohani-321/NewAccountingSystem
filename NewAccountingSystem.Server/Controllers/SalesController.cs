@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NewAccountingSystem.Server.Data;
+using NewAccountingSystem.Server.Services;
 using NewAccountingSystem.Server.Models.Accounts;
 using NewAccountingSystem.Server.Models.Accounting;
 using NewAccountingSystem.Server.Models.Identity;
@@ -30,7 +31,7 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
     {
         if (!(await access.For(User)).Contains("sales")) return Forbid();
         var accounts = await db.Accounts.Where(a => a.IsActive && (a.AccountTypeID == 1 || a.AccountTypeID == 2 ||
-            a.AccountTypeID == 3 || a.AccountTypeID == 4 || a.AccountTypeID == 5)).OrderBy(a => a.ID)
+            a.AccountTypeID == 3 || a.AccountTypeID == 4 || a.AccountTypeID == 5 || a.AccountTypeID == JournalLedger.WalkIn)).OrderBy(a => a.ID)
             .Select(a => new { a.ID, a.Name, a.Code, type = a.AccountTypeID }).ToListAsync();
         var units = await db.UnitConversion.Where(u => u.Item!.IsActive && u.MainAmount > 0)
             .OrderBy(u => u.ID).Select(u => new { u.ID, u.ItemID, name = u.SubUnit!.Name, mainAmount = N(u.MainAmount) }).ToListAsync();
@@ -40,8 +41,7 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
         return Ok(new
         {
             next = (await db.Sales.MaxAsync(p => (int?)p.SaleNo) ?? 0) + 1,
-            // The list's person filter calls GetSuppliers, while sale entry calls GetCustomers.
-            filters = accounts.Where(a => a.type >= 4), customers = accounts.Where(a => a.type is 3 or 5), banks = accounts.Where(a => a.type <= 2),
+            filters = accounts.Where(a => a.type >= 3), customers = accounts.Where(a => a.type is 3 or 5 or JournalLedger.WalkIn), banks = accounts.Where(a => a.type <= 2),
             currencies = await db.Currencies.Where(c => c.IsActive).OrderByDescending(c => c.IsMainCurrency)
                 .ThenBy(c => c.ID).Select(c => new { c.ID, name = c.CurrencyName }).ToListAsync(),
             items = items.Select(i => new { i.ID, i.name, i.SKU, units = byItem[i.ID] }),
@@ -51,7 +51,7 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
     }
 
     private Task<bool> Account(int id, bool bank) => db.Accounts.AnyAsync(a => a.ID == id && a.IsActive &&
-        (bank ? a.AccountTypeID == 1 || a.AccountTypeID == 2 : a.AccountTypeID == 3 || a.AccountTypeID == 5));
+        (bank ? a.AccountTypeID == 1 || a.AccountTypeID == 2 : a.AccountTypeID == 3 || a.AccountTypeID == 5 || a.AccountTypeID == JournalLedger.WalkIn));
 
     [HttpGet("balance")]
     public async Task<IActionResult> Balance(int account, int currency)
@@ -98,23 +98,6 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
         }).ToListAsync());
     }
 
-    private async Task Post(int account, int currency, decimal debit, decimal credit, int type, string note, DateTime date)
-    {
-        var balance = await db.AccountBalances.OrderBy(a => a.ID)
-            .FirstOrDefaultAsync(a => a.AccountID == account && a.CurrencyID == currency);
-        if (balance == null)
-        {
-            balance = new AccountBalance { AccountID = account, CurrencyID = currency, CreatedByUserId = Actor, CreationDate = date };
-            db.AccountBalances.Add(balance);
-        }
-        balance.Balance += credit - debit;
-        db.JournalEntries.Add(new JournalEntry
-        {
-            AccountBalance = balance, Balance = balance.Balance, Debit = debit, Credit = credit,
-            CreatedByUserId = Actor, CreationDate = date, TransactionTypeID = type, Remarks = note, ChequePhoto = ""
-        });
-        await db.SaveChangesAsync();
-    }
 
     [HttpGet("price/{item:int}")]
     public async Task<IActionResult> Price(int item)
@@ -153,8 +136,8 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
         if (sale == null) return NotFound();
         var original = $"فروش نمبر: {sale.SaleNo} | {sale.Remarks}";
         var prefix = $"فروش تغیر شمېره: {sale.ID} |";
-        var entry = await db.JournalEntries.Where(e => e.AccountBalance!.AccountID == sale.AccountID &&
-            e.AccountBalance.CurrencyID == sale.CurrencyID && e.Credit > 0 &&
+        var entry = await db.JournalEntries.Where(e => e.AccountID == sale.AccountID &&
+            e.CurrencyID == sale.CurrencyID && e.Credit > 0 &&
             ((e.TransactionTypeID == 5 && e.Remarks == original) || (e.TransactionTypeID == 8 && e.Remarks!.StartsWith(prefix))))
             .OrderByDescending(e => e.ID).Select(e => new { e.Balance, e.Credit }).FirstOrDefaultAsync();
         decimal? previous = entry == null ? null : entry.Balance - entry.Credit;
@@ -191,25 +174,6 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
         });
     }
 
-    private async Task Reverse(Sales sale, DateTime date)
-    {
-        var original = $"فروش نمبر: {sale.SaleNo} | {sale.Remarks}";
-        var prefix = $"فروش تغیر شمېره: {sale.ID} |";
-        var entries = await db.JournalEntries.Include(e => e.AccountBalance).Where(e =>
-            (e.TransactionTypeID == 5 && e.Remarks == original) ||
-            (e.TransactionTypeID == 8 && e.Remarks!.StartsWith(prefix))).OrderBy(e => e.ID).ToListAsync();
-        foreach (var entry in entries)
-        {
-            var balance = entry.AccountBalance!;
-            balance.Balance += entry.Debit - entry.Credit;
-            db.JournalEntries.Add(new JournalEntry
-            {
-                AccountBalance = balance, Balance = balance.Balance, Debit = entry.Credit, Credit = entry.Debit,
-                CreatedByUserId = Actor, CreationDate = date, TransactionTypeID = 8, ChequePhoto = "",
-                Remarks = $"فروش تغیر شمېره: {sale.ID} - عكس پخوانی ثبت"
-            });
-        }
-    }
 
     public record Line(int Id, int Item, int Unit, int Warehouse,
         [property: System.Text.Json.Serialization.JsonRequired] decimal Quantity,
@@ -281,7 +245,7 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
             }
             if (edit)
             {
-                await Reverse(p, date);
+                // Only held sales can be edited. Their invoice has not been posted yet.
                 db.SalesDetails.RemoveRange(old.Values);
             }
             p.AccountID = input.Customer;
@@ -301,12 +265,10 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
             {
                 var note = edit ? $"فروش تغیر شمېره: {p.ID} | {p.Remarks}" : $"فروش نمبر: {p.SaleNo} | {p.Remarks}";
                 var type = edit ? 8 : 5;
-                await Post(p.AccountID, p.CurrencyID, 0, p.TotalAmount, type, note, date);
+                var ledger = new JournalLedger(db, Actor);
+                await ledger.Offset(p.AccountID, p.CurrencyID, p.TotalAmount, type, note, date);
                 if (p.ReceivedAmount > 0)
-                {
-                    await Post(p.AccountID, p.CurrencyID, p.ReceivedAmount, 0, type, note, date);
-                    await Post(input.Bank, p.CurrencyID, 0, p.ReceivedAmount, type, note, date);
-                }
+                    await ledger.Transfer(p.AccountID, input.Bank, p.CurrencyID, p.ReceivedAmount, type, note, date);
             }
             foreach (var line in input.Lines)
             {
@@ -387,20 +349,17 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
             {
                 p.ReceivedAmount += amount;
                 p.RemainingAmount = p.TotalAmount - p.ReceivedAmount;
-                await Post(input.Bank, p.CurrencyID, 0, amount, 5, note, now);
-                await Post(p.AccountID, p.CurrencyID, amount, 0, 5, note, now);
+                await new JournalLedger(db, Actor).Transfer(p.AccountID, input.Bank, p.CurrencyID, amount, 5, note, now);
             }
             else
             {
                 // Held returns only affect stock. The reference leaves their refund status unchanged.
                 if (!p.IsHolded)
                 {
-                    await Post(p.AccountID, p.CurrencyID, p.TotalAmount, 0, 9, note, now);
+                    var ledger = new JournalLedger(db, Actor);
+                    await ledger.Offset(p.AccountID, p.CurrencyID, -p.TotalAmount, 9, note, now);
                     if (amount > 0)
-                    {
-                        await Post(p.AccountID, p.CurrencyID, 0, amount, 9, note, now);
-                        await Post(input.Bank, p.CurrencyID, amount, 0, 9, note, now);
-                    }
+                        await ledger.Transfer(input.Bank, p.AccountID, p.CurrencyID, amount, 9, note, now);
                     p.RemainingAmount = p.TotalAmount - p.ReceivedAmount;
                     p.IsRefunded = true;
                 }

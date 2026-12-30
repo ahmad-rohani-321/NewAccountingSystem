@@ -25,7 +25,7 @@ namespace NewAccountingSystem.Server.Controllers
         {
             if (!await Allowed("AccountBalancesDashboard")) return Forbid();
             int[] accountTypeIds = User.IsInRole(nameof(UserType.SuperAdmin)) || User.IsInRole(nameof(UserType.Admin))
-                ? [1, 2, 3, 4, 5, 8, 9] : [1, 2, 3, 4, 5, 9];
+                ? [1, 2, 3, 4, 5, 8, 9, 10, 12, 13] : [1, 2, 3, 4, 5, 9, 10, 12, 13];
             var selectedAccountTypeId = 0;
             var selectedAccountId = 0;
             if ((!string.IsNullOrWhiteSpace(accountTypeId) && !int.TryParse(accountTypeId, out selectedAccountTypeId)) ||
@@ -126,7 +126,7 @@ namespace NewAccountingSystem.Server.Controllers
                 .Select(x => new
                 {
                     x.TransactionTypeID, x.Debit, x.Credit,
-                    CurrencyName = x.AccountBalance!.Currency!.CurrencyName
+                    CurrencyName = x.Currency!.CurrencyName
                 }).ToListAsync();
 
             var currencySummary = completed.GroupBy(x => new { x.CurrencyID, x.CurrencyName })
@@ -222,7 +222,7 @@ namespace NewAccountingSystem.Server.Controllers
                 .Select(x => new
                 {
                     x.TransactionTypeID, x.Debit, x.Credit,
-                    CurrencyName = x.AccountBalance!.Currency!.CurrencyName
+                    CurrencyName = x.Currency!.CurrencyName
                 }).ToListAsync();
 
             var currencySummary = completed.GroupBy(x => new { x.CurrencyID, x.CurrencyName })

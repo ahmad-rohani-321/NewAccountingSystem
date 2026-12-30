@@ -11,7 +11,7 @@ public class UnitConversion : BaseEntity
     public decimal MainAmount { get; set; }
     public decimal SubAmount { get; set; }
     public decimal ExchangedAmount { get; set; }
-
+    public bool IsDefaultForSales { get; set; } // true onces fo a single item
 
     [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
     public string? Remarks { get; set; }

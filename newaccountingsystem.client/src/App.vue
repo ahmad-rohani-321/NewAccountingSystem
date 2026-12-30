@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watchEffec
 import { useRouter } from '#imports'
 import { sectionPaths, sessionRedirect } from './routes'
 
-import { applySettings, language } from './preferences'
+import { applySettings, language, languages } from './preferences'
 import { localized, t, uiLocale } from './locale'
 
 const session = ref(null)
@@ -118,6 +118,10 @@ onUnmounted(() => window.removeEventListener('focus', syncSession))
       <UColorModeSelect :aria-label="t('theme')" class="mb-6 place-self-start justify-self-end" />
       <UContainer class="w-full max-w-md px-0 sm:px-0 lg:px-0">
         <UCard class="bg-elevated shadow-sm" :ui="{ body: 'space-y-5 p-6 sm:p-8' }">
+          <UFormField v-if="session?.setupRequired" :label="t('language')">
+            <USelect v-model="language" :items="languages" icon="i-lucide-languages"
+              class="w-full" :disabled="busy" :aria-label="t('language')" @update:model-value="error = ''" />
+          </UFormField>
           <UAlert v-if="error && !session?.companyRequired && !session?.settingsRequired" color="error" variant="soft" :title="error" />
           <CompanySetup v-if="session?.companyRequired" :busy="busy" :failed="!!error"
             @save="submit('company', $event)" @logout="submit('logout')" />

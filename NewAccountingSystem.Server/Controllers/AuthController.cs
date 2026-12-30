@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using NewAccountingSystem.Server.Data;
 using NewAccountingSystem.Server.Models;
 using NewAccountingSystem.Server.Models.Identity;
+using NewAccountingSystem.Server.Services;
 
 namespace NewAccountingSystem.Server.Controllers;
 
@@ -93,6 +94,9 @@ public class AuthController(ApplicationDbContext db, PanelAccess access, IAntifo
         Set(nameof(request.InvoiceDate), request.InvoiceDate);
         Set(nameof(request.SaleInvoicePrintPageType), request.SaleInvoicePrintPageType);
         Set(Completed, "true");
+        if (!edit)
+            await new JournalLedger(db, User.FindFirstValue(ClaimTypes.NameIdentifier)!)
+                .EnsureAccounts(request.SystemLanguage, HttpContext.RequestAborted);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return NoContent();

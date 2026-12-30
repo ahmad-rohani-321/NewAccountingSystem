@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NewAccountingSystem.Server.Data;
+using NewAccountingSystem.Server.Services;
 using NewAccountingSystem.Server.Models.Accounts;
 using NewAccountingSystem.Server.Models.Accounting;
 using NewAccountingSystem.Server.Models.Identity;
@@ -97,23 +98,6 @@ public sealed class PurchasesController(ApplicationDbContext db, PanelAccess acc
         }).ToListAsync());
     }
 
-    private async Task Post(int account, int currency, decimal debit, decimal credit, int type, string note, DateTime date)
-    {
-        var balance = await db.AccountBalances.OrderBy(a => a.ID)
-            .FirstOrDefaultAsync(a => a.AccountID == account && a.CurrencyID == currency);
-        if (balance == null)
-        {
-            balance = new AccountBalance { AccountID = account, CurrencyID = currency, CreatedByUserId = Actor, CreationDate = DateTime.UtcNow };
-            db.AccountBalances.Add(balance);
-        }
-        balance.Balance += credit - debit;
-        db.JournalEntries.Add(new JournalEntry
-        {
-            AccountBalance = balance, Balance = balance.Balance, Debit = debit, Credit = credit,
-            CreatedByUserId = Actor, CreationDate = date, TransactionTypeID = type, Remarks = note, ChequePhoto = ""
-        });
-        await db.SaveChangesAsync();
-    }
 
     private async Task<bool> Move(PurchaseDetails detail, decimal quantity, int type, DateTime date, string note,
         DateTime? balanceDate = null)
@@ -200,13 +184,10 @@ public sealed class PurchasesController(ApplicationDbContext db, PanelAccess acc
             if (!p.IsHolded)
             {
                 var note = $"خرید نمبر: {p.PurchaseNo} | {p.Remarks}";
-                await Post(p.AccountID, p.CurrencyID, p.TotalAmount, 0, 6, note, date);
+                var ledger = new JournalLedger(db, Actor);
+                await ledger.Offset(p.AccountID, p.CurrencyID, -p.TotalAmount, 6, note, date);
                 if (p.ReceivedAmount > 0)
-                {
-                    await Post(p.AccountID, p.CurrencyID, 0, p.ReceivedAmount, 6, note, edit ? now : date);
-                    // Releasing a hold only credits the supplier in the reference edit action.
-                    if (!edit) await Post(input.Bank, p.CurrencyID, p.ReceivedAmount, 0, 6, note, date);
-                }
+                    await ledger.Transfer(input.Bank, p.AccountID, p.CurrencyID, p.ReceivedAmount, 6, note, edit ? now : date);
             }
             foreach (var line in input.Lines)
             {
@@ -299,20 +280,17 @@ public sealed class PurchasesController(ApplicationDbContext db, PanelAccess acc
             {
                 p.ReceivedAmount += amount;
                 p.RemainingAmount = p.TotalAmount - p.ReceivedAmount;
-                await Post(input.Bank, p.CurrencyID, amount, 0, 6, note, now);
-                await Post(p.AccountID, p.CurrencyID, 0, amount, 6, note, now);
+                await new JournalLedger(db, Actor).Transfer(input.Bank, p.AccountID, p.CurrencyID, amount, 6, note, now);
             }
             else
             {
                 // Held returns only affect stock. The reference leaves their refund status unchanged.
                 if (!p.IsHolded)
                 {
-                    await Post(p.AccountID, p.CurrencyID, 0, p.TotalAmount, 10, note, now);
+                    var ledger = new JournalLedger(db, Actor);
+                    await ledger.Offset(p.AccountID, p.CurrencyID, p.TotalAmount, 10, note, now);
                     if (amount > 0)
-                    {
-                        await Post(p.AccountID, p.CurrencyID, amount, 0, 10, note, now);
-                        await Post(input.Bank, p.CurrencyID, 0, amount, 10, note, now);
-                    }
+                        await ledger.Transfer(p.AccountID, input.Bank, p.CurrencyID, amount, 10, note, now);
                     p.RemainingAmount = p.TotalAmount - p.ReceivedAmount;
                     p.IsRefunded = true;
                 }

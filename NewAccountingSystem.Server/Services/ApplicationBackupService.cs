@@ -128,6 +128,7 @@ public sealed class ApplicationBackupService(IWebHostEnvironment environment, Sq
         };
         var database = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(options.ConnectionString)
+            .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCustomizer, JournalMapping>()
             .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning))
             .Options;
         await using (var context = new ApplicationDbContext(database))

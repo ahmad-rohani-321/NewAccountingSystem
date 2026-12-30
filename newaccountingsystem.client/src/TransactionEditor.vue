@@ -55,14 +55,7 @@ watch(params, (query, _, cleanup) => {
         previewError.value = result.error || 'invalid'
         return
       }
-      // The reference preview uses JavaScript toFixed, while posting uses decimal rounding.
-      const debit = Number(query.amount)
-      const credit = debit / (Number(result.debitRate) / Number(result.creditRate))
-      preview.value = {
-        ...result,
-        debitAfter: Number(result.debit) - Number(debit.toFixed(3)),
-        creditAfter: Number(result.credit) + Number(credit.toFixed(3)),
-      }
+      preview.value = result
     } catch { if (!controller.signal.aborted) previewError.value = 'error' }
   }, 180)
   cleanup(() => { clearTimeout(timer); controller.abort() })

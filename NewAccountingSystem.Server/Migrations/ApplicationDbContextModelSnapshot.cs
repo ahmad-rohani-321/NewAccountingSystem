@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229060022_InitialMigration";
+    public override string LastMigrationId => "20261230083433_InitialJournalLedger";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,7 +28,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
-                b.Property<int>("AccountBalanceID")
+                b.Property<int>("AccountID")
                     .HasColumnType("INTEGER");
 
                 b.Property<decimal>("Balance")
@@ -48,8 +48,14 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal>("Credit")
                     .HasColumnType("TEXT");
 
+                b.Property<int>("CurrencyID")
+                    .HasColumnType("INTEGER");
+
                 b.Property<decimal>("Debit")
                     .HasColumnType("TEXT");
+
+                b.Property<int>("ReferencedAccountId")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("Remarks")
                     .IsRequired()
@@ -60,11 +66,15 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("ID");
 
-                b.HasIndex("AccountBalanceID");
-
                 b.HasIndex("CreatedByUserId");
 
+                b.HasIndex("CurrencyID");
+
+                b.HasIndex("ReferencedAccountId");
+
                 b.HasIndex("TransactionTypeID");
+
+                b.HasIndex("AccountID", "CurrencyID");
 
                 b.ToTable("JournalEntries");
             });
@@ -234,7 +244,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("ID");
 
-                b.HasIndex("AccountTypeID");
+                b.HasIndex("AccountTypeID")
+                    .IsUnique()
+                    .HasFilter("AccountTypeID IN (10, 12, 13)");
 
                 b.HasIndex("CreatedByUserId");
 
@@ -265,11 +277,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("ID");
 
-                b.HasIndex("AccountID");
-
                 b.HasIndex("CreatedByUserId");
 
                 b.HasIndex("CurrencyID");
+
+                b.HasIndex("AccountID", "CurrencyID")
+                    .IsUnique();
 
                 b.ToTable("AccountBalances");
             });
@@ -337,57 +350,67 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         ID = 1,
-                        Name = "تجرۍ"
+                        Name = "Vault"
                     },
                     new
                     {
                         ID = 2,
-                        Name = "بانک"
+                        Name = "Bank"
                     },
                     new
                     {
                         ID = 3,
-                        Name = "پیریدونکی"
+                        Name = "Cutomer"
                     },
                     new
                     {
                         ID = 4,
-                        Name = "عرضه کوونکی"
+                        Name = "Supplier"
                     },
                     new
                     {
                         ID = 5,
-                        Name = "معامله کوونکی"
+                        Name = "Prosumer"
                     },
                     new
                     {
                         ID = 6,
-                        Name = "عواید"
+                        Name = "Revenue"
                     },
                     new
                     {
                         ID = 7,
-                        Name = "مصارف"
+                        Name = "Expense"
                     },
                     new
                     {
                         ID = 8,
-                        Name = "شریک"
+                        Name = "Contributor"
                     },
                     new
                     {
                         ID = 9,
-                        Name = "کارمند"
+                        Name = "Employee"
                     },
                     new
                     {
                         ID = 10,
-                        Name = "عادي"
+                        Name = "Walkin"
                     },
                     new
                     {
                         ID = 11,
-                        Name = "خرید مصرف"
+                        Name = "PurchaseExpense"
+                    },
+                    new
+                    {
+                        ID = 12,
+                        Name = "Payable"
+                    },
+                    new
+                    {
+                        ID = 13,
+                        Name = "Receivable"
                     });
             });
 
@@ -836,6 +859,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<decimal>("ExchangedAmount")
                     .HasColumnType("TEXT");
+
+                b.Property<bool>("IsDefaultForSales")
+                    .HasColumnType("INTEGER");
 
                 b.Property<int>("ItemID")
                     .HasColumnType("INTEGER");
@@ -1349,6 +1375,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     {
                         Key = "NumberOfDecimalsInventory",
                         Value = "2"
+                    },
+                    new
+                    {
+                        Key = "",
+                        Value = ""
                     });
             });
 
@@ -1510,10 +1541,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("NewAccountingSystem.Server.Models.Accounting.JournalEntry", b =>
             {
-                b.HasOne("NewAccountingSystem.Server.Models.Accounts.AccountBalance", "AccountBalance")
+                b.HasOne("NewAccountingSystem.Server.Models.Accounts.Account", "Account")
                     .WithMany()
-                    .HasForeignKey("AccountBalanceID")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasForeignKey("AccountID")
+                    .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
                 b.HasOne("NewAccountingSystem.Server.Models.Identity.User", "CreatedByUser")
@@ -1522,15 +1553,31 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
+                b.HasOne("NewAccountingSystem.Server.Models.Settings.Currency", "Currency")
+                    .WithMany()
+                    .HasForeignKey("CurrencyID")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("NewAccountingSystem.Server.Models.Accounts.Account", "ReferencedAccount")
+                    .WithMany()
+                    .HasForeignKey("ReferencedAccountId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
                 b.HasOne("NewAccountingSystem.Server.Models.Accounting.JournalTransactionType", "TransactionType")
                     .WithMany()
                     .HasForeignKey("TransactionTypeID")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.Navigation("AccountBalance");
+                b.Navigation("Account");
 
                 b.Navigation("CreatedByUser");
+
+                b.Navigation("Currency");
+
+                b.Navigation("ReferencedAccount");
 
                 b.Navigation("TransactionType");
             });

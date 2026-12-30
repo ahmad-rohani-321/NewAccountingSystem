@@ -15,7 +15,6 @@ const preview = ref()
 const busy = ref(false)
 const failed = ref(false)
 const query = ref('')
-const page = ref(1)
 const sort = ref('id')
 const descending = ref(false)
 const editable = computed(() => props.panel.canManageInventory)
@@ -39,15 +38,12 @@ const filtered = computed(() => {
       return (descending.value ? -result : result) || a.id - b.id
     })
 })
-const visible = computed(() => filtered.value.slice((page.value - 1) * 15, page.value * 15))
-watch(query, () => { page.value = 1 })
 function display(item, key) {
   return key === 'isActive' ? t(item.isActive ? 'active' : 'inactive') : item[key] || '—'
 }
 function order(key) {
   descending.value = sort.value === key && !descending.value
   sort.value = key
-  page.value = 1
 }
 function actions(item) {
   return [
@@ -69,10 +65,7 @@ async function load() {
     if ([401, 403].includes(r.status)) return emit('reload')
     if (!r.ok) throw new Error()
     const data = await r.json()
-    if (ticket === current) {
-      list.value = data
-      page.value = Math.min(page.value, Math.ceil(filtered.value.length / 15) || 1)
-    }
+    if (ticket === current) list.value = data
   } catch { failed.value = true }
   finally { if (ticket === current) busy.value = false }
 }
@@ -80,7 +73,6 @@ watch(() => props.panel, () => load(), { immediate: true })
 function saved() {
   if (editor.value && !editor.value.item) {
     query.value = ''
-    page.value = 1
     sort.value = 'id'
     descending.value = true
   }
@@ -130,8 +122,8 @@ async function toggle() {
         <UButton color="neutral" variant="outline" :label="t(descending ? 'descending' : 'ascending')" @click="order(sort)" />
       </UFieldGroup>
     </template>
-    <UPageList v-if="visible.length" divide class="md:hidden">
-      <UPageCard v-for="item in visible" :key="item.id" variant="naked" class="p-4 break-words" :title="item.name"
+    <UPageList v-if="filtered.length" divide class="md:hidden">
+      <UPageCard v-for="item in filtered" :key="item.id" variant="naked" class="p-4 break-words" :title="item.name"
         :description="item.description" :ui="{ footer: 'flex gap-2 flex-wrap' }">
         <template #leading>
           <UButton v-if="item.photo" variant="ghost" :avatar="{ src: item.photo, size: 'xl' }" :aria-label="t('photo')" @click="preview = item" />
@@ -145,7 +137,7 @@ async function toggle() {
         </template>
       </UPageCard>
     </UPageList>
-    <UTable :data="visible" :columns="columns" :loading="busy" :class="visible.length ? 'hidden md:block' : ''"
+    <UTable :data="filtered" :columns="columns" :loading="busy" :class="filtered.length ? 'hidden md:block' : ''"
       :column-pinning="pinning"
       :empty="t('empty')" :ui="{ th: 'text-start bg-muted', td: 'text-start max-w-56 break-words whitespace-normal' }">
       <template v-for="key in keys" :key="key" #[`${key}-header`]>
@@ -169,7 +161,6 @@ async function toggle() {
     </UTable>
     <template #footer>
       <UBadge color="neutral" variant="soft" :label="t('records') + ' · ' + filtered.length" />
-      <UPagination v-if="filtered.length > 15" v-model:page="page" :total="filtered.length" :items-per-page="15" :sibling-count="0" />
     </template>
   </UCard>
   <UModal v-if="status && editable" :open="true" :title="status.name" :description="t('inventoryConfirm')"

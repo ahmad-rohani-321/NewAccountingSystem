@@ -40,6 +40,7 @@ var connectionString = new SqliteConnectionStringBuilder
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString.ConnectionString)
+    .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCustomizer, JournalMapping>()
     .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
 builder.Services.AddSingleton(connectionString);
 builder.Services.AddSingleton<DataBackupGate>();

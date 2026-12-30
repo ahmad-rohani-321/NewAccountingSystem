@@ -55,6 +55,11 @@ namespace NewAccountingSystem.Server.Data
                 {
                     Key = "NumberOfDecimalsInventory",
                     Value = "2" // e.g 12.52
+                }, 
+                new Settings
+                {
+                    Key = "", 
+                    Value = ""
                 }
             );
 
@@ -139,58 +144,70 @@ namespace NewAccountingSystem.Server.Data
                 new AccountType() // done
                 {
                     ID = 1,
-                    Name = "تجرۍ"
+                    Name = "Vault"
                 },
                 new AccountType() // done
                 {
                     ID = 2,
-                    Name = "بانک"
+                    Name = "Bank"
                 },
                 new AccountType() // done
                 {
                     ID = 3,
-                    Name = "پیریدونکی"
+                    Name = "Cutomer"
                 },
                 new AccountType() // done
                 {
                     ID = 4,
-                    Name = "عرضه کوونکی"
+                    Name = "Supplier"
                 },
                 new AccountType() // done
                 {
                     ID = 5,
-                    Name = "معامله کوونکی"
+                    Name = "Prosumer" // some one who is both customer and supplier
                 },
                 new AccountType() // done
                 {
                     ID = 6,
-                    Name = "عواید"
+                    Name = "Revenue"
                 },
                 new AccountType() // done
                 {
                     ID = 7,
-                    Name = "مصارف"
+                    Name = "Expense"
                 },
                 new AccountType()
                 {
                     ID = 8,
-                    Name = "شریک"
+                    Name = "Contributor"
                 },
                 new AccountType() // done
                 {
                     ID = 9,
-                    Name = "کارمند"
+                    Name = "Employee"
                 },
                 new AccountType()  // just for walkin accounts
                 {
                     ID = 10,
-                    Name = "عادي"
+                    Name = "Walkin"
                 },
 
-                new AccountType()  // just for walkin accounts
+                new AccountType() 
                 {
                     ID = 11,
-                    Name = "خرید مصرف"
+                    Name = "PurchaseExpense"
+                }, 
+
+                new AccountType() 
+                {
+                    ID = 12,
+                    Name = "Payable"
+                }, 
+
+                new AccountType() 
+                {
+                    ID = 13,
+                    Name = "Receivable"
                 }
             );
 

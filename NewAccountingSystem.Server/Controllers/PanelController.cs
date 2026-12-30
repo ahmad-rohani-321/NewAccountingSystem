@@ -164,9 +164,9 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
             "stock" => await List(db.StockBalances.Where(x => (x.Item!.NativeName + " " + x.Warehouse!.Name + " " + x.Item.SKU).ToLower().Contains(term))
                 .OrderByDescending(x => x.ID).Select(x => new { name = x.Item!.NativeName, sku = x.Item.SKU, warehouse = x.Warehouse!.Name, x.Quantity })),
             "journal" => await List(db.JournalEntries.Where(x => (all || x.CreatedByUserId == Actor) &&
-                    (x.AccountBalance!.Account!.Name + " " + x.Remarks).ToLower().Contains(term))
-                .OrderByDescending(x => x.ID).Select(x => new { date = x.CreationDate, account = x.AccountBalance!.Account!.Name,
-                    x.Debit, x.Credit, x.Balance, currency = x.AccountBalance.Currency!.CurrencySymbole, x.Remarks })),
+                    (x.Account!.Name + " " + x.Remarks).ToLower().Contains(term))
+                .OrderByDescending(x => x.ID).Select(x => new { date = x.CreationDate, account = x.Account!.Name,
+                    x.Debit, x.Credit, x.Balance, currency = x.Currency!.CurrencySymbole, x.Remarks })),
             "sales" => await List(db.Sales.Where(x => (all || x.CreatedByUserId == Actor) &&
                     (x.SaleNo.ToString() + " " + x.Account!.Name).ToLower().Contains(term))
                 .OrderByDescending(x => x.ID).Select(x => new { number = x.SaleNo, date = x.CreationDate, account = x.Account!.Name,

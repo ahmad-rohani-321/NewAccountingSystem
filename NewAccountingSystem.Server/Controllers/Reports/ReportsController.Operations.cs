@@ -24,7 +24,8 @@ namespace NewAccountingSystem.Server.Controllers
                 .Select(x => new { x.ID, Name = x.NativeName }).ToListAsync(cancellationToken) : null;
             var accounts = trading || payments ? await _context.Accounts.AsNoTracking()
                 .Where(x => payments ? x.AccountTypeID == 1 || x.AccountTypeID == 2 : x.AccountTypeID == 3 ||
-                    x.AccountTypeID == 4 || x.AccountTypeID == 5 || (report == "ItemTradeHistory" && x.AccountTypeID == 10))
+                    x.AccountTypeID == 4 || x.AccountTypeID == 5 || x.AccountTypeID == 10 ||
+                    (report == "AccountStatement" && (x.AccountTypeID == 12 || x.AccountTypeID == 13)))
                 .OrderBy(x => x.Code).ThenBy(x => x.Name)
                 .Select(x => new { x.ID, Name = x.Code + " · " + x.Name }).ToListAsync(cancellationToken) : null;
             var currencies = trading || payments ? await _context.Currencies.AsNoTracking().OrderByDescending(x => x.IsMainCurrency)
@@ -150,17 +151,19 @@ namespace NewAccountingSystem.Server.Controllers
                 var payments = report == "PaymentRegister";
                 var journal = await _context.JournalEntries.AsNoTracking()
                     .Where(x => x.CreationDate < Utc(end) && (!payments || x.CreationDate >= Utc(start)) &&
-                        (!accountId.HasValue || x.AccountBalance!.AccountID == accountId) &&
-                        (!currencyId.HasValue || x.AccountBalance!.CurrencyID == currencyId) &&
-                        (payments ? x.AccountBalance!.Account!.AccountTypeID == 1 || x.AccountBalance!.Account!.AccountTypeID == 2 :
-                            x.AccountBalance!.Account!.AccountTypeID == 3 || x.AccountBalance!.Account!.AccountTypeID == 4 ||
-                            x.AccountBalance!.Account!.AccountTypeID == 5))
+                        (!accountId.HasValue || x.AccountID == accountId) &&
+                        (!currencyId.HasValue || x.CurrencyID == currencyId) &&
+                        (payments ? x.Account!.AccountTypeID == 1 || x.Account!.AccountTypeID == 2 :
+                            x.Account!.AccountTypeID == 3 || x.Account!.AccountTypeID == 4 ||
+                            x.Account!.AccountTypeID == 5 || x.Account.AccountTypeID == 10 ||
+                            x.Account.AccountTypeID == 12 || x.Account.AccountTypeID == 13))
                     .OrderBy(x => x.CreationDate).ThenBy(x => x.ID)
                     .Select(x => new
                     {
                         CreationDate = Local(x.CreationDate), x.TransactionTypeID, x.Credit, x.Debit, x.Balance, x.Remarks,
-                        x.AccountBalance!.CurrencyID, Currency = x.AccountBalance!.Currency!.CurrencyName ?? "",
-                        Account = x.AccountBalance!.Account!.Name, Type = x.TransactionType!.TypeName
+                        Movement = x.TransactionTypeID == 1 && x.Debit < 0 ? x.Balance : x.Credit - x.Debit,
+                        x.CurrencyID, Currency = x.Currency!.CurrencyName ?? "",
+                        Account = x.Account!.Name, Type = x.TransactionType!.TypeName
                     }).ToListAsync(cancellationToken);
 
                 if (payments)
@@ -180,11 +183,11 @@ namespace NewAccountingSystem.Server.Controllers
                     var history = new List<object?[]>();
                     foreach (var group in journal.GroupBy(x => new { x.CurrencyID, x.Currency }).OrderBy(x => x.Key.Currency))
                     {
-                        var opening = group.Where(x => x.CreationDate < start).Sum(x => x.TransactionTypeID == 1 ? x.Balance : x.Credit - x.Debit);
+                        var opening = group.Where(x => x.CreationDate < start).Sum(x => x.Movement);
                         var running = opening;
                         foreach (var entry in group.Where(x => x.CreationDate >= start))
                         {
-                            running += entry.TransactionTypeID == 1 ? entry.Balance : entry.Credit - entry.Debit;
+                            running += entry.Movement;
                             history.Add([entry.CreationDate, entry.Account, entry.Currency, "entry" + entry.TransactionTypeID, entry.Credit, entry.Debit, running, entry.Remarks]);
                         }
                         summary.Add([group.Key.Currency, opening, running]);

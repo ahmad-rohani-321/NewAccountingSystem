@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace NewAccountingSystem.Server.Migrations;
 
 /// <inheritdoc />
-public partial class _20261229060022_InitialMigration : Migration
+public partial class _20261230083433_InitialJournalLedger : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -461,6 +461,59 @@ public partial class _20261229060022_InitialMigration : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "JournalEntries",
+            columns: table => new
+            {
+                ID = table.Column<int>(type: "INTEGER", nullable: false)
+                    .Annotation("Sqlite:Autoincrement", true),
+                Debit = table.Column<decimal>(type: "TEXT", nullable: false),
+                Credit = table.Column<decimal>(type: "TEXT", nullable: false),
+                Balance = table.Column<decimal>(type: "TEXT", nullable: false),
+                ChequePhoto = table.Column<string>(type: "TEXT", nullable: false),
+                Remarks = table.Column<string>(type: "TEXT", nullable: false),
+                CurrencyID = table.Column<int>(type: "INTEGER", nullable: false),
+                TransactionTypeID = table.Column<int>(type: "INTEGER", nullable: false),
+                AccountID = table.Column<int>(type: "INTEGER", nullable: false),
+                ReferencedAccountId = table.Column<int>(type: "INTEGER", nullable: false),
+                CreationDate = table.Column<DateTime>(type: "TEXT", nullable: false),
+                CreatedByUserId = table.Column<string>(type: "TEXT", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_JournalEntries", x => x.ID);
+                table.ForeignKey(
+                    name: "FK_JournalEntries_Accounts_AccountID",
+                    column: x => x.AccountID,
+                    principalTable: "Accounts",
+                    principalColumn: "ID",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "FK_JournalEntries_Accounts_ReferencedAccountId",
+                    column: x => x.ReferencedAccountId,
+                    principalTable: "Accounts",
+                    principalColumn: "ID",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "FK_JournalEntries_Currencies_CurrencyID",
+                    column: x => x.CurrencyID,
+                    principalTable: "Currencies",
+                    principalColumn: "ID",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "FK_JournalEntries_JournalEntryTransactionTypes_TransactionTypeID",
+                    column: x => x.TransactionTypeID,
+                    principalTable: "JournalEntryTransactionTypes",
+                    principalColumn: "ID",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "FK_JournalEntries_Users_CreatedByUserId",
+                    column: x => x.CreatedByUserId,
+                    principalTable: "Users",
+                    principalColumn: "Id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "Purchases",
             columns: table => new
             {
@@ -692,45 +745,6 @@ public partial class _20261229060022_InitialMigration : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "JournalEntries",
-            columns: table => new
-            {
-                ID = table.Column<int>(type: "INTEGER", nullable: false)
-                    .Annotation("Sqlite:Autoincrement", true),
-                Debit = table.Column<decimal>(type: "TEXT", nullable: false),
-                Credit = table.Column<decimal>(type: "TEXT", nullable: false),
-                Balance = table.Column<decimal>(type: "TEXT", nullable: false),
-                ChequePhoto = table.Column<string>(type: "TEXT", nullable: false),
-                Remarks = table.Column<string>(type: "TEXT", nullable: false),
-                TransactionTypeID = table.Column<int>(type: "INTEGER", nullable: false),
-                AccountBalanceID = table.Column<int>(type: "INTEGER", nullable: false),
-                CreationDate = table.Column<DateTime>(type: "TEXT", nullable: false),
-                CreatedByUserId = table.Column<string>(type: "TEXT", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_JournalEntries", x => x.ID);
-                table.ForeignKey(
-                    name: "FK_JournalEntries_AccountBalances_AccountBalanceID",
-                    column: x => x.AccountBalanceID,
-                    principalTable: "AccountBalances",
-                    principalColumn: "ID",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "FK_JournalEntries_JournalEntryTransactionTypes_TransactionTypeID",
-                    column: x => x.TransactionTypeID,
-                    principalTable: "JournalEntryTransactionTypes",
-                    principalColumn: "ID",
-                    onDelete: ReferentialAction.Cascade);
-                table.ForeignKey(
-                    name: "FK_JournalEntries_Users_CreatedByUserId",
-                    column: x => x.CreatedByUserId,
-                    principalTable: "Users",
-                    principalColumn: "Id",
-                    onDelete: ReferentialAction.Cascade);
-            });
-
-        migrationBuilder.CreateTable(
             name: "SharesDividers",
             columns: table => new
             {
@@ -855,6 +869,7 @@ public partial class _20261229060022_InitialMigration : Migration
                 MainAmount = table.Column<decimal>(type: "TEXT", nullable: false),
                 SubAmount = table.Column<decimal>(type: "TEXT", nullable: false),
                 ExchangedAmount = table.Column<decimal>(type: "TEXT", nullable: false),
+                IsDefaultForSales = table.Column<bool>(type: "INTEGER", nullable: false),
                 Remarks = table.Column<string>(type: "TEXT", nullable: false),
                 CreationDate = table.Column<DateTime>(type: "TEXT", nullable: false),
                 CreatedByUserId = table.Column<string>(type: "TEXT", nullable: false)
@@ -1048,17 +1063,19 @@ public partial class _20261229060022_InitialMigration : Migration
             columns: new[] { "ID", "Name" },
             values: new object[,]
             {
-                { 1, "تجرۍ" },
-                { 2, "بانک" },
-                { 3, "پیریدونکی" },
-                { 4, "عرضه کوونکی" },
-                { 5, "معامله کوونکی" },
-                { 6, "عواید" },
-                { 7, "مصارف" },
-                { 8, "شریک" },
-                { 9, "کارمند" },
-                { 10, "عادي" },
-                { 11, "خرید مصرف" }
+                { 1, "Vault" },
+                { 2, "Bank" },
+                { 3, "Cutomer" },
+                { 4, "Supplier" },
+                { 5, "Prosumer" },
+                { 6, "Revenue" },
+                { 7, "Expense" },
+                { 8, "Contributor" },
+                { 9, "Employee" },
+                { 10, "Walkin" },
+                { 11, "PurchaseExpense" },
+                { 12, "Payable" },
+                { 13, "Receivable" }
             });
 
         migrationBuilder.InsertData(
@@ -1089,6 +1106,7 @@ public partial class _20261229060022_InitialMigration : Migration
             columns: new[] { "Key", "Value" },
             values: new object[,]
             {
+                { "", "" },
                 { "InvoiceDate", "GREG" },
                 { "InvoiceLanguage", "En" },
                 { "NumberOfDecimalsAccounting", "2" },
@@ -1119,9 +1137,10 @@ public partial class _20261229060022_InitialMigration : Migration
             });
 
         migrationBuilder.CreateIndex(
-            name: "IX_AccountBalances_AccountID",
+            name: "IX_AccountBalances_AccountID_CurrencyID",
             table: "AccountBalances",
-            column: "AccountID");
+            columns: new[] { "AccountID", "CurrencyID" },
+            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "IX_AccountBalances_CreatedByUserId",
@@ -1146,7 +1165,9 @@ public partial class _20261229060022_InitialMigration : Migration
         migrationBuilder.CreateIndex(
             name: "IX_Accounts_AccountTypeID",
             table: "Accounts",
-            column: "AccountTypeID");
+            column: "AccountTypeID",
+            unique: true,
+            filter: "AccountTypeID IN (10, 12, 13)");
 
         migrationBuilder.CreateIndex(
             name: "IX_Accounts_CreatedByUserId",
@@ -1209,14 +1230,24 @@ public partial class _20261229060022_InitialMigration : Migration
             column: "ItemID");
 
         migrationBuilder.CreateIndex(
-            name: "IX_JournalEntries_AccountBalanceID",
+            name: "IX_JournalEntries_AccountID_CurrencyID",
             table: "JournalEntries",
-            column: "AccountBalanceID");
+            columns: new[] { "AccountID", "CurrencyID" });
 
         migrationBuilder.CreateIndex(
             name: "IX_JournalEntries_CreatedByUserId",
             table: "JournalEntries",
             column: "CreatedByUserId");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_JournalEntries_CurrencyID",
+            table: "JournalEntries",
+            column: "CurrencyID");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_JournalEntries_ReferencedAccountId",
+            table: "JournalEntries",
+            column: "ReferencedAccountId");
 
         migrationBuilder.CreateIndex(
             name: "IX_JournalEntries_TransactionTypeID",
@@ -1473,6 +1504,9 @@ public partial class _20261229060022_InitialMigration : Migration
     protected override void Down(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.DropTable(
+            name: "AccountBalances");
+
+        migrationBuilder.DropTable(
             name: "AccountContacts");
 
         migrationBuilder.DropTable(
@@ -1516,9 +1550,6 @@ public partial class _20261229060022_InitialMigration : Migration
 
         migrationBuilder.DropTable(
             name: "UserPermissions");
-
-        migrationBuilder.DropTable(
-            name: "AccountBalances");
 
         migrationBuilder.DropTable(
             name: "JournalEntryTransactionTypes");

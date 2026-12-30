@@ -3,6 +3,7 @@ import { en } from '@nuxt/ui/locale'
 import { language } from './preferences'
 
 const strings = {
+  language: ['Language','ژبه','زبان'],
   bulkAccounts: ['Add multiple accounts','د حسابونو ډله‌ییز ثبت','افزودن چند حساب'],
   bulkSaved: ['Accounts created','حسابونه ثبت سول.','حساب‌ها ایجاد شدند'],
   bulkLimit: ['Enter 1 to 100 accounts. All rows are saved together.','له ۱ څخه تر ۱۰۰ پوري حسابونه ولیکئ. ټول قطارونه یو ځای ثبتېږي.','از ۱ تا ۱۰۰ حساب وارد کنید. همه ردیف‌ها یکجا ثبت می‌شوند.'],
@@ -36,6 +37,9 @@ const strings = {
   type9: ['Employee','کارمند','کارمند'],
   type10: ['Walk-in','عادي','عادی'],
   type11: ['Purchase expense','خرید مصرف','مصارف خرید'],
+  type12: ['Payable','ورکول کېدونکي حسابونه','حساب‌های پرداختنی'],
+  type13: ['Receivable','اخیستل کېدونکي حسابونه','حساب‌های دریافتنی'],
+  referencedAccount: ['Counterparty account','مقابل حساب','حساب مقابل'],
   contactDetails: ['Contact details','د اړیکو معلومات','معلومات تماس'],
   firstPhone: ['Primary phone','لومړۍ شمېره','شماره تماس اول'],
   secondPhone: ['Secondary phone','دوهمه شمېره','شماره تماس دوم'],
