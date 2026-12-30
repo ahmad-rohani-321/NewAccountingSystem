@@ -259,6 +259,7 @@ const strings = {
   deletePurchaseConfirm: ['Permanently delete this held purchase and all its lines?','غواړئ ساتل سوی خرید او اړوند اجناس یې د تل دپاره حذف کړئ؟','این خرید معلق و همه اقلام آن برای همیشه حذف شود؟'],
   printPurchase: ['Print purchase','خرید چاپول','چاپ خرید'],
   holdPurchase: ['Hold purchase','خرید ساتل','تعلیق خرید'],
+  purchasePaymentHeld: ['Turn off “Hold purchase” and select a bank or cash account to pay. To keep the purchase on hold, set the payment to zero.','د پیسو ورکولو لپاره «خرید ساتل» بند کړئ او د بانک یا تجرۍ حساب وټاکئ. که خرید ساتئ، د رسید مبلغ صفر کړئ.','برای پرداخت، «تعلیق خرید» را خاموش کنید و حساب بانک یا صندوق را انتخاب کنید. برای نگه داشتن خرید در حالت تعلیق، مبلغ پرداخت را صفر کنید.'],
   holdNote: ['Saving will skip journal entries.','د ثبت پر مهال مالي معاملې نه ثبتېږي.','هنگام ذخیره، معاملات مالی ثبت نمی‌شود.'],
   postNote: ['Saving will post journal entries.','د ثبت پر مهال به حسابونه او اړوند مالي اغېزې تطبیق سي.','هنگام ذخیره، معاملات مالی ثبت می‌شود.'],
   affectStock: ['Affect stock','پر ګدام تاثیر کول','تأثیر بر گدام'],

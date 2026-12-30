@@ -150,7 +150,8 @@ public sealed class PurchasesController(ApplicationDbContext db, PanelAccess acc
         if (await db.Purchases.AnyAsync(x => x.ID != input.Id && x.PurchaseNo == input.Number)) return Invalid("purchaseDuplicate");
         if (!await Account(input.Supplier, false) || !await db.Currencies.AnyAsync(c => c.ID == input.Currency && c.IsActive)
             || input.Bank != 0 && !await Account(input.Bank, true)) return Invalid();
-        if (input.Paid < 0 || input.Paid > input.TotalAmount || !input.Held && input.Paid > 0 && input.Bank == 0)
+        if (input.Held && input.Paid > 0) return Invalid("purchasePaymentHeld");
+        if (input.Paid < 0 || input.Paid > input.TotalAmount || input.Paid > 0 && input.Bank == 0)
             return Invalid("purchasePaymentInvalid");
         var old = await db.PurchaseDetails.Where(d => d.PurchaseID == input.Id).ToDictionaryAsync(d => d.ID);
         var wasStock = edit && (!p.IsHolded || p.CanAffectStock);
@@ -269,6 +270,7 @@ public sealed class PurchasesController(ApplicationDbContext db, PanelAccess acc
         var p = await Visible(rights).SingleOrDefaultAsync(x => x.ID == id);
         if (p == null) return NotFound();
         if (p.IsRefunded) return Invalid("purchaseLocked");
+        if (!refund && p.IsHolded) return Invalid("purchasePaymentHeld");
         var amount = input.Amount;
         if (amount < 0 || !refund && amount == 0 || amount > (refund ? p.ReceivedAmount : p.RemainingAmount)
             || amount > 0 && !await Account(input.Bank, true)) return Invalid("purchasePaymentInvalid");

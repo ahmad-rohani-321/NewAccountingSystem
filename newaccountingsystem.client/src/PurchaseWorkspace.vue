@@ -131,7 +131,7 @@ function actions(row) {
   const entries = [['details', 'eye'], ['printPurchase', 'printer']]
   if (!row.refunded) {
     if (row.held) entries.push(['inventoryEdit', 'pencil'])
-    if (Number(row.remainingAmount) > 0) entries.push(['payment', 'wallet'])
+    if ((props.sale || !row.held) && Number(row.remainingAmount) > 0) entries.push(['payment', 'wallet'])
     entries.push(['refund', 'undo-2'])
     if (row.held && !row.stock) entries.push(['deletePurchase', 'trash-2'])
   }

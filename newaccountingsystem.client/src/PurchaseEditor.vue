@@ -37,6 +37,7 @@ watch(calendar, (_, previous) => {
 })
 const total = computed(() => sum(form.lines.map(line => line.totalAmount)))
 const due = computed(() => remaining(total.value, form.paid))
+const paymentHeld = computed(() => !props.sale && form.held && Number(decimal(form.paid)) > 0)
 const currencyName = computed(() => props.options.currencies.find(c => c.id === form.currency)?.name)
 const items = computed(() => new Map(props.options.items.map(item => [item.id, item])))
 const units = line => items.value.get(line.item)?.units || []
@@ -70,11 +71,12 @@ function recalculate(line, field, value) {
   if (field === 'quantity' || field === 'unitPrice') line.totalAmount = product(line.quantity, line.unitPrice)
 }
 async function submit(autoPrint = false) {
+  if (paymentHeld.value) return
   const date = readDate(form.date, calendar.value)?.toString()
   if (!form.lines.length || !validLines()) error.value = 'purchaseLineInvalid'
   else if (!date || !form[party] || !form.currency || !/^\d+$/.test(decimal(form.number)) || Number(decimal(form.number)) <= 0) error.value = 'invalid'
   else if (!validAmount(form.paid) || Number(decimal(form.paid)) < 0 || Number(due.value) < 0 ||
-    ((props.sale || !form.held) && Number(decimal(form.paid)) > 0 && !form.bank) ||
+    (Number(decimal(form.paid)) > 0 && !form.bank) ||
     (props.sale && form.id && !form.held && Number(decimal(form.paid)) === 0 && form.bank)) error.value = 'purchasePaymentInvalid'
   else {
     error.value = ''
@@ -104,7 +106,7 @@ async function submit(autoPrint = false) {
           <USelectMenu v-model="form.currency" :items="options.currencies" label-key="name" value-key="id" class="w-full" />
         </UFormField>
         <UFormField v-for="field in [party, 'bank']" :key="field" :name="field" :label="t(field)"
-          :required="field === party || ((sale || !form.held) && Number(decimal(form.paid)) > 0)">
+          :required="field === party || Number(decimal(form.paid)) > 0">
           <USelectMenu v-model="form[field]" :items="options[field + 's']" value-key="id" :placeholder="t(field)"
             :search-input="{ placeholder: t('search'), dir: 'auto' }" :clear="field === 'bank'" class="w-full" />
           <template #help><PurchaseBalance :sale="sale" :account="form[field]" :currency="form.currency" /></template>
@@ -160,9 +162,10 @@ async function submit(autoPrint = false) {
           </UInput>
         </UFormField>
       </UPageGrid>
-      <UAlert v-if="error" class="mt-4" :title="t(error)" color="error" variant="soft" />
+      <UAlert v-if="paymentHeld" class="mt-4" :title="t('purchasePaymentHeld')" color="warning" variant="soft" />
+      <UAlert v-else-if="error" class="mt-4" :title="t(error)" color="error" variant="soft" />
       <template #footer>
-        <UButton type="submit" :loading="busy" icon="i-lucide-save" :label="t('save')" />
+        <UButton type="submit" :disabled="paymentHeld" :loading="busy" icon="i-lucide-save" :label="t('save')" />
         <UButton v-if="sale" icon="i-lucide-printer" variant="soft" :label="t('savePrint')" @click="submit(true)" />
         <UButton v-if="sale && form.id" icon="i-lucide-printer" variant="outline" :label="t('printSale')" @click="emit('print', form.id)" />
         <UButton v-if="!form.id" color="neutral" variant="outline" :label="t('clearEntry')" @click="emit('reset')" />
