@@ -38,7 +38,7 @@ const columns = ['id', 'item', 'unitPrice', 'quantity', 'totalAmount', 'remarks'
   .map(accessorKey => ({ accessorKey, header: localized(accessorKey, locale, 'invoiceLine') }))
 useHead(() => ({ style: [{ key: 'sale-paper', textContent: thermal
   ? '@page { size: auto; margin: 2mm }'
-  : '@page { size: ' + size.value + ' portrait; margin: 0 }' }] }))
+  : '@page { size: ' + size.value + ' portrait; margin: 7mm 0 } @page :first { margin: 0 }' }] }))
 async function print() {
   await nextTick()
   await document.fonts.ready
