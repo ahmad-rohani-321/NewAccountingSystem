@@ -1,4 +1,6 @@
 <script setup>
+
+import { useNumericField, money, quantity, digits } from './numberFormat'
 import { computed, reactive, ref, watch } from 'vue'
 import { today } from '@internationalized/date'
 import { calendar, language } from './preferences'
@@ -11,6 +13,7 @@ import { saleStock } from './saleStock.js'
 import StockDate from './StockDate.vue'
 import PurchaseBalance from './PurchaseBalance.vue'
 
+const numericField = useNumericField()
 const props = defineProps({ sale: Boolean, options: Object, purchase: Object, busy: Boolean, resetCurrency: Boolean })
 const emit = defineEmits(['submit', 'cancel', 'reset', 'print'])
 const party = props.sale ? 'customer' : 'supplier'
@@ -97,7 +100,7 @@ async function submit(autoPrint = false) {
     <UCard class="bg-elevated">
       <UPageGrid class="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <UFormField name="number" :label="t('number')" required>
-          <UInput v-model="form.number" dir="ltr" inputmode="numeric" class="w-full" />
+          <UInput v-bind="numericField(form, 'number', 'number')" class="w-full" />
         </UFormField>
         <UFormField name="date" :label="t('date')" required>
           <StockDate v-model="form.date" :label="t('date')" />
@@ -123,7 +126,7 @@ async function submit(autoPrint = false) {
         </UPageGrid>
       </template>
     </UCard>
-    <UPageCard v-for="(line, index) in form.lines" :key="line.key" :title="t('item') + ' ' + (index + 1)"
+    <UPageCard v-for="(line, index) in form.lines" :key="line.key" :title="t('item') + ' ' + digits(index + 1)"
       variant="outline" class="bg-elevated" :ui="{ container: 'p-4 sm:p-5 gap-3' }">
       <UPageGrid class="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <UFormField :label="t('item')" required :name="'item' + index" class="sm:col-span-2">
@@ -139,11 +142,10 @@ async function submit(autoPrint = false) {
         </UFormField>
         <UFormField v-for="field in amounts" :key="field" :name="field + index"
           :label="t(field)" :required="field !== 'salePrice'">
-          <UInput :disabled="busy || checking || (field === 'unitPrice' && line.pricing)" :model-value="line[field]" inputmode="decimal" dir="ltr" class="w-full"
-            @update:model-value="value => recalculate(line, field, value)" />
+          <UInput :disabled="busy || checking || (field === 'unitPrice' && line.pricing)" v-bind="numericField(line, field, field === 'quantity' ? 'inventory' : 'accounting', recalculate)" class="w-full" />
         </UFormField>
         <UBadge v-if="sale && line.available != null" class="sm:col-span-2 lg:col-span-4" variant="soft"
-          :color="line.short ? 'warning' : 'primary'" :label="t('saleAvailable') + ' · ' + line.available" />
+          :color="line.short ? 'warning' : 'primary'" :label="t('saleAvailable') + ' · ' + quantity(line.available)" />
         <UFormField :label="t('remarks')" :name="'notes' + index" class="sm:col-span-2 lg:col-span-3">
           <UInput v-model="line.remarks" dir="auto" class="w-full" />
         </UFormField>
@@ -156,8 +158,8 @@ async function submit(autoPrint = false) {
       <UPageGrid class="grid-cols-1 sm:grid-cols-3 gap-4">
         <UFormField v-for="field in ['totalAmount', 'paid', 'remainingAmount']" :key="field" :name="field" :label="t(field)"
           :help="amountWords(field === 'paid' ? decimal(form.paid) : field === 'totalAmount' ? total : due, language)">
-          <UInput v-if="field === 'paid'" v-model="form.paid" inputmode="decimal" dir="ltr" class="w-full" placeholder="0" />
-          <UInput v-else :model-value="field === 'totalAmount' ? total : due" readonly dir="ltr" class="w-full">
+          <UInput v-if="field === 'paid'" v-bind="numericField(form, 'paid')" class="w-full" />
+          <UInput v-else :model-value="money(field === 'totalAmount' ? total : due)" readonly dir="ltr" class="w-full">
             <template #trailing>{{ currencyName }}</template>
           </UInput>
         </UFormField>

@@ -1,9 +1,12 @@
 ﻿<script setup>
+import { useNumericField } from './numberFormat'
+
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { t } from './locale'
 import { decimal, validAmount } from './accountAmounts.js'
 
-const props = defineProps({ token: { type: String, required: true }, accountId: Number })
+const numericField = useNumericField()
+const props = defineProps({ token: { type: String, required: true }, accountId: Number, section: String })
 const emit = defineEmits(['cancel', 'saved', 'reload'])
 const options = ref()
 const busy = ref(false)
@@ -72,6 +75,9 @@ async function load() {
       return
     }
     options.value = await request('/creation')
+    options.value.types = options.value.types.filter(type => props.section === 'contributors'
+      ? type.id === 8 : props.section === 'accountManagement' ? type.contact && type.id !== 8 : !type.contact)
+    if (options.value.types.length === 1) form.typeId = options.value.types[0].id
     form.code = options.value.nextCode
     for (const { id } of options.value.currencies) amounts[id] = '0'
   } catch (e) { failure.value = e instanceof TypeError ? 'error' : e.message }
@@ -142,7 +148,7 @@ onMounted(load)
           <UAlert variant="soft" :title="t('openingHint')" />
           <UFormField v-for="currency in options.currencies" :key="currency.id" :name="'amount' + currency.id"
             :label="[currency.name, currency.symbol].filter(Boolean).join(' · ')" :hint="currency.main ? t('mainCurrency') : undefined">
-            <UInput v-model="amounts[currency.id]" dir="ltr" inputmode="decimal" autocomplete="off" class="w-full" size="lg" />
+            <UInput v-bind="numericField(amounts, currency.id)" autocomplete="off" class="w-full" size="lg" />
           </UFormField>
         </template>
         <USeparator />

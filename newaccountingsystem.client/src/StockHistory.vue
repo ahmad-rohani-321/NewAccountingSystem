@@ -1,4 +1,5 @@
 <script setup>
+import { displayColumn, quantity, digits } from './numberFormat'
 import { computed, reactive, ref, watch } from 'vue'
 import StockDate from './StockDate.vue'
 import { today } from '@internationalized/date'
@@ -19,7 +20,7 @@ const descending = ref(false)
 const dates = ['startDate', 'endDate']
 const filters = reactive({ itemIds: [], stockIds: [], transactionTypeIds: [], startDate: '', endDate: '' })
 const keys = ['id', 'item', 'transactionType', 'stockUnit', 'quantity', 'warehouse', 'date', 'remarks']
-const columns = computed(() => keys.map(accessorKey => ({ accessorKey, header: t(accessorKey) })))
+const columns = computed(() => keys.map(accessorKey => displayColumn(accessorKey, t(accessorKey))))
 watch(calendar, (system, previous) => {
   for (const key of dates) {
     const iso = previous ? readDate(filters[key], previous)?.toString() : today(timeZone).toString()
@@ -117,7 +118,7 @@ async function run() {
   <UCard v-if="submitted && !error" class="min-w-0 overflow-hidden bg-elevated"
     :ui="{ header: 'flex flex-wrap items-center justify-between gap-3 print:hidden', body: 'p-0 sm:p-0' }">
     <template #header>
-      <UBadge variant="subtle" :label="t('records') + ' · ' + results.length" />
+      <UBadge variant="subtle" :label="t('records') + ' · ' + digits(results.length)" />
       <UInput v-model="search" :placeholder="t('historySearch')" :aria-label="t('historySearch')" dir="auto"
         icon="i-lucide-search" class="w-full sm:w-64" />
       <UFieldGroup class="w-full md:hidden">
@@ -130,11 +131,11 @@ async function run() {
       <UPageCard v-for="row in results" :key="row.id" variant="naked" class="p-4 break-words"
         :title="row.item" :description="row.remarks" :ui="{ footer: 'flex flex-wrap gap-2' }">
         <template #footer>
-          <UBadge color="neutral" variant="soft" :label="'#' + row.id" />
+          <UBadge color="neutral" variant="soft" :label="'#' + digits(row.id)" />
           <UBadge variant="subtle" :label="row.transactionType" />
-          <UBadge color="neutral" variant="subtle" :label="row.quantity + ' ' + row.stockUnit" />
+          <UBadge color="neutral" variant="subtle" :label="quantity(row.quantity) + ' ' + row.stockUnit" />
           <UBadge color="neutral" variant="soft" icon="i-lucide-warehouse" :label="row.warehouse" class="whitespace-normal" />
-          <UBadge color="neutral" variant="soft" dir="ltr" :label="row.date" />
+          <UBadge color="neutral" variant="soft" dir="ltr" :label="digits(row.date)" />
         </template>
       </UPageCard>
     </UPageList>
@@ -146,7 +147,7 @@ async function run() {
           @click="order(key)" />
       </template>
       <template #date-cell="{ row }">
-        <UBadge dir="ltr" variant="soft" color="neutral" class="tabular-nums" :label="row.original.date" />
+        <UBadge dir="ltr" variant="soft" color="neutral" class="tabular-nums" :label="digits(row.original.date)" />
       </template>
       <template #transactionType-cell="{ row }">
         <UBadge variant="subtle" :label="row.original.transactionType" />

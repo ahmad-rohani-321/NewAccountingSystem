@@ -1,4 +1,5 @@
 <script setup>
+import { displayColumn, digits } from './numberFormat'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useToast } from '#imports'
 import { t } from './locale'
@@ -10,7 +11,7 @@ const toast = useToast()
 const icons = { warehouses: 'warehouse', categories: 'tags', units: 'ruler' }
 const keys = ['id', 'name', 'description', 'isActive']
 const columns = computed(() => [
-  ...keys.map(accessorKey => ({ accessorKey, header: t(accessorKey) })),
+  ...keys.map(accessorKey => displayColumn(accessorKey, t(accessorKey))),
   ...(props.panel.canManageInventory ? [{ id: 'actions', header: t('action') }] : []),
 ])
 const rows = ref([])
@@ -87,7 +88,7 @@ function saved() {
     header: 'flex flex-wrap gap-3 items-center', body: 'p-0 sm:p-0', footer: 'flex justify-end',
   }">
     <template #header>
-      <UBadge variant="soft" size="lg" :icon="'i-lucide-' + icons[section]" :label="t(section) + ' · ' + total" />
+      <UBadge variant="soft" size="lg" :icon="'i-lucide-' + icons[section]" :label="t(section) + ' · ' + digits(total)" />
       <UInput v-model="search" class="w-full sm:w-52 sm:ms-auto" icon="i-lucide-search" dir="auto"
         :aria-label="t('search') + ' ' + t(section)" :placeholder="t('search')" maxlength="120" />
       <UButton v-if="panel.canManageInventory" icon="i-lucide-plus" :label="t('add_' + section)"
@@ -105,7 +106,7 @@ function saved() {
         <UPageCard v-for="row in rows" :key="row.id" variant="naked" class="p-4 break-words"
           :title="row.name" :description="row.description" :ui="{ footer: 'flex gap-2 items-center flex-wrap' }">
           <template #footer>
-            <UBadge color="neutral" variant="soft" :label="'#' + row.id" />
+            <UBadge color="neutral" variant="soft" :label="'#' + digits(row.id)" />
             <UBadge :color="row.isActive ? 'success' : 'neutral'" variant="subtle" :label="t(row.isActive ? 'active' : 'inactive')" />
             <UDropdownMenu v-if="panel.canManageInventory" :items="actions(row)">
               <UButton class="ms-auto" variant="soft" size="sm" :label="t('action')" trailing-icon="i-lucide-chevron-down" />

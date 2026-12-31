@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { digits } from './numberFormat'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useToast } from '#imports'
 import { rtl, t } from './locale'
@@ -45,7 +46,7 @@ const results = computed(() => {
 const clock = computed(() => new Intl.DateTimeFormat(locales[language.value], {
   timeZone, hour: '2-digit', minute: '2-digit',
 }))
-const time = value => clock.value.format(new Date(value.endsWith('Z') ? value : value + 'Z'))
+const time = value => digits(clock.value.format(new Date(value.endsWith('Z') ? value : value + 'Z')))
 const imageUrl = id => '/api/messaging/image/' + id
 const history = (peer, params = {}) => request('history?' + new URLSearchParams({ peer, ...params }))
 const thread = peer => chats.value.find(c => c.peer === peer)
@@ -244,7 +245,7 @@ onUnmounted(() => {
           <UUser :avatar="{ alt: chat.person.name, src: chat.person.profilePhoto ? '/api/profile/photo/' + chat.person.profilePhoto : undefined }" :name="chat.person.name"
             :description="chat.last ? (chat.last.text ?? t('photo')) : chat.person.userName"
             class="min-w-0" :ui="{ wrapper: 'min-w-0', name: 'truncate', description: 'truncate text-xs' }" />
-          <UBadge v-if="chat.unread" :label="String(chat.unread)" size="sm" />
+          <UBadge v-if="chat.unread" :label="digits(chat.unread)" size="sm" />
           <UBadge v-else-if="chat.last" :label="time(chat.last.creationDate)" color="neutral" variant="soft" size="xs" />
         </UButton>
         <UEmpty v-if="!results.length" variant="naked" icon="i-lucide-messages-square"

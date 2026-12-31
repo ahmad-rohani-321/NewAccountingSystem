@@ -32,12 +32,20 @@ public class AuthController(ApplicationDbContext db, PanelAccess access, IAntifo
         [Required, RegularExpression("En|Ps|Dr")] string InvoiceLanguage,
         [Required, RegularExpression("GREG|HJ")] string SystemDate,
         [Required, RegularExpression("GREG|HJ")] string InvoiceDate,
-        [Required, RegularExpression("A4|A5|Thermal")] string SaleInvoicePrintPageType);
+        [Required, RegularExpression("A4|A5|Thermal")] string SaleInvoicePrintPageType,
+        [Range(0, 8)] int NumberOfDecimalsAccounting = 2,
+        [Range(0, 8)] int NumberOfDecimalsInventory = 2,
+        bool UseArabicNumbers = false);
+
+    private static readonly string[] DisplayKeys = [
+        nameof(SetupSettings.SystemLanguage), nameof(SetupSettings.SystemDate),
+        nameof(SetupSettings.NumberOfDecimalsAccounting), nameof(SetupSettings.NumberOfDecimalsInventory),
+        nameof(SetupSettings.UseArabicNumbers)
+    ];
 
     private static readonly string[] SetupKeys = [
-        nameof(SetupSettings.SystemLanguage), nameof(SetupSettings.InvoiceLanguage),
-        nameof(SetupSettings.SystemDate), nameof(SetupSettings.InvoiceDate),
-        nameof(SetupSettings.SaleInvoicePrintPageType), Completed
+        nameof(SetupSettings.InvoiceLanguage), nameof(SetupSettings.InvoiceDate),
+        nameof(SetupSettings.SaleInvoicePrintPageType), Completed, .. DisplayKeys
     ];
 
     [HttpGet("session")]
@@ -47,12 +55,20 @@ public class AuthController(ApplicationDbContext db, PanelAccess access, IAntifo
         var companyRequired = admin && !await db.CompanyInformations.AnyAsync();
         var canReadSettings = admin || (User.Identity?.IsAuthenticated == true && (await access.For(User)).Contains("settings"));
         var settings = !companyRequired
-            ? await db.Settings.Where(x => (canReadSettings ? SetupKeys.Contains(x.Key!) : x.Key == "SystemLanguage" || x.Key == "SystemDate"))
+            ? await db.Settings.Where(x => (canReadSettings ? SetupKeys.Contains(x.Key!) : DisplayKeys.Contains(x.Key!)))
                 .ToDictionaryAsync(x => x.Key!, x => x.Value)
             : null;
 
+        int Precision(string key) => int.TryParse(settings?.GetValueOrDefault(key), out var digits)
+            && digits is >= 0 and <= 8 ? digits : 2;
+        var accounting = Precision(nameof(SetupSettings.NumberOfDecimalsAccounting));
+        var inventory = Precision(nameof(SetupSettings.NumberOfDecimalsInventory));
+        var arabic = bool.TryParse(settings?.GetValueOrDefault(nameof(SetupSettings.UseArabicNumbers)), out var enabled) && enabled;
         return Ok(new
         {
+            numberOfDecimalsAccounting = accounting,
+            numberOfDecimalsInventory = inventory,
+            useArabicNumbers = arabic,
             csrfToken = csrf.GetAndStoreTokens(HttpContext).RequestToken,
             setupRequired = !await db.Users.AnyAsync(),
             companyRequired,
@@ -64,7 +80,7 @@ public class AuthController(ApplicationDbContext db, PanelAccess access, IAntifo
                 settings.GetValueOrDefault(nameof(SetupSettings.InvoiceLanguage)) ?? "En",
                 settings.GetValueOrDefault(nameof(SetupSettings.SystemDate)) ?? "GREG",
                 settings.GetValueOrDefault(nameof(SetupSettings.InvoiceDate)) ?? "GREG",
-                settings.GetValueOrDefault(nameof(SetupSettings.SaleInvoicePrintPageType)) ?? "A4"),
+                settings.GetValueOrDefault(nameof(SetupSettings.SaleInvoicePrintPageType)) ?? "A4", accounting, inventory, arabic),
             userName = User.Identity?.Name,
             role = User.FindFirstValue(ClaimTypes.Role)
         });
@@ -93,6 +109,9 @@ public class AuthController(ApplicationDbContext db, PanelAccess access, IAntifo
         Set(nameof(request.SystemDate), request.SystemDate);
         Set(nameof(request.InvoiceDate), request.InvoiceDate);
         Set(nameof(request.SaleInvoicePrintPageType), request.SaleInvoicePrintPageType);
+        Set(nameof(request.NumberOfDecimalsAccounting), request.NumberOfDecimalsAccounting.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Set(nameof(request.NumberOfDecimalsInventory), request.NumberOfDecimalsInventory.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Set(nameof(request.UseArabicNumbers), request.UseArabicNumbers ? "true" : "false");
         Set(Completed, "true");
         if (!edit)
             await new JournalLedger(db, User.FindFirstValue(ClaimTypes.NameIdentifier)!)

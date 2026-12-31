@@ -1,4 +1,5 @@
 <script setup>
+import { displayColumn, displayValue, digits } from './numberFormat'
 import { computed, ref, watch } from 'vue'
 import { useToast } from '#imports'
 import { language } from './preferences'
@@ -25,7 +26,7 @@ const pinning = computed(() => ({
 const keys = ['id', 'name', 'alias', 'sku', 'serial', 'description', 'isActive', 'minimumQuantity', 'category', 'unit']
 const columns = computed(() => [
   { id: 'photo', header: t('photo') },
-  ...keys.map(accessorKey => ({ accessorKey, header: t(accessorKey) })),
+  ...keys.map(accessorKey => displayColumn(accessorKey, t(accessorKey))),
   ...(editable.value ? [{ id: 'actions', header: t('action') }] : []),
 ])
 const filtered = computed(() => {
@@ -39,7 +40,7 @@ const filtered = computed(() => {
     })
 })
 function display(item, key) {
-  return key === 'isActive' ? t(item.isActive ? 'active' : 'inactive') : item[key] || '—'
+  return key === 'isActive' ? t(item.isActive ? 'active' : 'inactive') : displayValue(key, item[key]) ?? '—'
 }
 function order(key) {
   descending.value = sort.value === key && !descending.value
@@ -160,7 +161,7 @@ async function toggle() {
       </template>
     </UTable>
     <template #footer>
-      <UBadge color="neutral" variant="soft" :label="t('records') + ' · ' + filtered.length" />
+      <UBadge color="neutral" variant="soft" :label="t('records') + ' · ' + digits(filtered.length)" />
     </template>
   </UCard>
   <UModal v-if="status && editable" :open="true" :title="status.name" :description="t('inventoryConfirm')"

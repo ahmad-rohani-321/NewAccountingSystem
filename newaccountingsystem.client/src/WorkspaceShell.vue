@@ -1,4 +1,5 @@
 ﻿<script setup>
+import { digits } from './numberFormat'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useColorMode } from '#imports'
 import { t } from './locale'
@@ -13,7 +14,7 @@ const mode = useColorMode()
 const can = key => props.panel?.grants.includes(key)
 const name = computed(() => props.panel?.profile?.name?.trim() || props.session.userName)
 const groups = [
-  ['accounts', 'i-lucide-user-round', ['accounts']],
+  ['accounts', 'i-lucide-user-round', ['accountManagement', 'accounts', 'contributors']],
   ['Inventory', 'i-lucide-warehouse', ['items', 'inventorySetup', 'stock', 'stockHistory', 'minAlerts']],
   ['Accounting', 'i-lucide-book-open', ['journal', 'itemPrices']],
   ['Purchases', 'i-lucide-shopping-cart', ['purchases', 'newPurchase']],
@@ -38,7 +39,7 @@ function page(key) {
 }
 const navigation = computed(() => {
   const links = [page('home')]
-  if (can('messages')) links.push({ ...page('messages'), badge: props.panel.unread || undefined })
+  if (can('messages')) links.push({ ...page('messages'), badge: props.panel.unread ? digits(props.panel.unread) : undefined })
   for (const [key, icon, destinations] of groups) {
     const children = destinations.filter(can).map(page)
     if (!children.length) continue
@@ -96,7 +97,7 @@ watch(() => props.section, () => { mobile.value = false })
         </UButton>
         <UButton v-if="can('messages')" color="neutral" variant="outline" class="size-10 justify-center rounded-lg"
           :aria-label="t('messages')" :title="t('messages')" @click="go('messages')">
-          <UChip :show="!!panel?.unread" :text="panel?.unread" color="error" size="lg">
+          <UChip :show="!!panel?.unread" :text="digits(panel?.unread ?? 0)" color="error" size="lg">
             <UIcon name="i-lucide-messages-square" class="size-5 text-primary" />
           </UChip>
         </UButton>

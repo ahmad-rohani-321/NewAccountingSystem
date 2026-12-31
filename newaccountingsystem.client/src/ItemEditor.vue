@@ -1,9 +1,12 @@
 <script setup>
+
+import { useNumericField, digits } from './numberFormat'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { t } from './locale'
 import { language } from './preferences'
 import { decimal, validAmount } from './accountAmounts'
 
+const numericField = useNumericField()
 const props = defineProps({ mode: String, item: Object, nextNumber: Number, token: String })
 const emit = defineEmits(['cancel', 'reload', 'saved'])
 const stock = props.mode === 'openingStock'
@@ -196,7 +199,7 @@ onMounted(load)
     <UCard v-for="(row, i) in visible" :key="row.key" class="bg-elevated"
       :ui="{ body: 'space-y-5', header: 'flex justify-between items-center gap-2' }">
       <template v-if="bulk || stock" #header>
-        <UBadge :label="t('bulkRow') + ' ' + ((page - 1) * size + i + 1)" variant="subtle" />
+        <UBadge :label="t('bulkRow') + ' ' + digits((page - 1) * size + i + 1)" variant="subtle" />
         <UButton type="button" variant="ghost" color="error" icon="i-lucide-trash-2" :label="t('removeRow')"
           :disabled="busy || rows.length === 1" @click="remove(row)" />
       </template>
@@ -206,13 +209,13 @@ onMounted(load)
           <USelect v-model="row.conversionId" :items="stockUnits" value-key="id" label-key="name" :placeholder="t('stockUnit')" class="w-full" />
         </UFormField>
         <UFormField :label="t('quantity')" required>
-          <UInput v-model="row.quantity" inputmode="decimal" dir="ltr" name="quantity" class="w-full" />
+          <UInput v-bind="numericField(row, 'quantity', 'inventory')" name="quantity" class="w-full" />
         </UFormField>
         <UFormField :label="t('warehouse')" required>
           <USelectMenu v-model="row.warehouseId" :items="options.warehouses" value-key="id" label-key="name" :placeholder="t('warehouse')" class="w-full" />
         </UFormField>
         <UFormField :label="t('purchaseBasePrice')">
-          <UInput v-model="row.price" name="price" inputmode="decimal" placeholder="0" dir="ltr" class="w-full" />
+          <UInput v-bind="numericField(row, 'price')" name="price" class="w-full" />
         </UFormField>
         <UFormField :label="t('remarks')" class="lg:col-span-2">
           <UInput v-model="row.remarks" dir="auto" class="w-full" />
@@ -232,7 +235,7 @@ onMounted(load)
               :placeholder="row.originalUnit || t('unit')" class="w-full" @update:model-value="selectMain(row, $event)" />
           </UFormField>
           <UFormField :label="t('minimumQuantity')">
-            <UInput v-model="row.minimumQuantity" name="minimumQuantity" inputmode="decimal" dir="ltr" class="w-full" />
+            <UInput v-bind="numericField(row, 'minimumQuantity', 'inventory')" name="minimumQuantity" class="w-full" />
           </UFormField>
           <UFormField :label="t('description')">
             <UTextarea v-model="row.description" dir="auto" :rows="3" class="w-full" />
@@ -250,7 +253,7 @@ onMounted(load)
           </UFormField>
           <UFormField v-for="k in ['main','sub']" :key="k" :label="t(k === 'main' ? 'mainQty' : 'subQty')"
             :hint="unitName(k === 'main' ? row.unitId : c.unitId)">
-            <UInput v-model="c[k]" :name="k + j" dir="ltr" inputmode="decimal" class="w-full" />
+            <UInput v-bind="numericField(c, k, 'inventory')" :name="k + j" class="w-full" />
           </UFormField>
           <UFormField :label="t('remarks')">
             <UFieldGroup class="w-full">
@@ -269,7 +272,7 @@ onMounted(load)
     <UButton v-if="bulk || stock" type="button" icon="i-lucide-plus" variant="soft" block :label="t('addRow')"
       :disabled="busy || (bulk && rows.length >= 500)" @click="add" />
     <UButton type="submit" icon="i-lucide-check" block :loading="busy" :disabled="missing"
-      :label="t('save') + (bulk || stock ? ' (' + rows.length + ')' : '')" />
+      :label="t('save') + (bulk || stock ? ' (' + digits(rows.length) + ')' : '')" />
     <UButton type="button" block variant="ghost" color="neutral" :label="t('cancel')" :disabled="busy" @click="emit('cancel')" />
   </UForm>
   <UButton v-else type="button" :label="t('cancel')" @click="emit('cancel')" />

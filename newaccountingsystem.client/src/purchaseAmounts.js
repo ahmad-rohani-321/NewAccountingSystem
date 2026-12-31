@@ -1,4 +1,4 @@
-import { decimal, validAmount } from './accountAmounts'
+import { decimal, validAmount } from './accountAmounts.js'
 
 // Keep entered decimal amounts exact through multiplication, manual overrides and summation.
 function parts(value) {

@@ -82,6 +82,7 @@ namespace NewAccountingSystem.Server.Controllers
 
             return Ok(new
             {
+                Currencies = currencies,
                 AccountTypes = accountTypes,
                 Accounts = accountOptions,
                 Rows = rows
@@ -89,7 +90,7 @@ namespace NewAccountingSystem.Server.Controllers
         }
 
         [HttpGet("GetSalesDashboard")]
-        public async Task<ActionResult> GetSalesDashboard(string period = "month", DateTime? startDate = null, DateTime? endDate = null)
+        public async Task<ActionResult> GetSalesDashboard(string period = "month", DateTime? startDate = null, DateTime? endDate = null, int? accountId = null, int? currencyId = null)
         {
             if (!await Allowed("SalesDashboard")) return Forbid();
             if (!TryGetDateRange(period, startDate, endDate, out var start, out var end))
@@ -98,7 +99,8 @@ namespace NewAccountingSystem.Server.Controllers
             }
 
             var sales = await _context.Sales.AsNoTracking()
-                .Where(x => x.CreationDate >= Utc(start) && x.CreationDate < Utc(end))
+                .Where(x => (!accountId.HasValue || x.AccountID == accountId) && (!currencyId.HasValue || x.CurrencyID == currencyId) &&
+                    x.CreationDate >= Utc(start) && x.CreationDate < Utc(end))
                 .Select(x => new
                 {
                     x.ID, x.SaleNo, CreationDate = Local(x.CreationDate), x.TotalAmount, x.ReceivedAmount,
@@ -122,6 +124,8 @@ namespace NewAccountingSystem.Server.Controllers
 
             var journal = await _context.JournalEntries.AsNoTracking()
                 .Where(x => (x.TransactionTypeID == 5 || x.TransactionTypeID == 8 || x.TransactionTypeID == 9) &&
+                    (!accountId.HasValue || x.AccountID == accountId || x.ReferencedAccountId == accountId) &&
+                    (!currencyId.HasValue || x.CurrencyID == currencyId) &&
                     x.CreationDate >= Utc(start) && x.CreationDate < Utc(end))
                 .Select(x => new
                 {
@@ -168,6 +172,8 @@ namespace NewAccountingSystem.Server.Controllers
 
             return Ok(new
             {
+                Accounts = await _context.Sales.Select(x => new { id = x.AccountID, name = x.Account!.Code + " · " + x.Account.Name }).Distinct().OrderBy(x => x.name).ToListAsync(),
+                Currencies = await _context.Currencies.Select(c => new { c.ID, name = c.CurrencyName }).ToListAsync(),
                 StartDate = start, EndDate = end.AddDays(-1),
                 CompletedCount = completed.Count,
                 HoldCount = sales.Count(x => x.IsHolded && !x.IsRefunded),
@@ -187,7 +193,7 @@ namespace NewAccountingSystem.Server.Controllers
         }
 
         [HttpGet("GetPurchasesDashboard")]
-        public async Task<ActionResult> GetPurchasesDashboard(string period = "month", DateTime? startDate = null, DateTime? endDate = null)
+        public async Task<ActionResult> GetPurchasesDashboard(string period = "month", DateTime? startDate = null, DateTime? endDate = null, int? accountId = null, int? currencyId = null)
         {
             if (!await Allowed("PurchasesDashboard")) return Forbid();
             if (!TryGetDateRange(period, startDate, endDate, out var start, out var end))
@@ -196,7 +202,8 @@ namespace NewAccountingSystem.Server.Controllers
             }
 
             var purchases = await _context.Purchases.AsNoTracking()
-                .Where(x => x.CreationDate >= Utc(start) && x.CreationDate < Utc(end))
+                .Where(x => (!accountId.HasValue || x.AccountID == accountId) && (!currencyId.HasValue || x.CurrencyID == currencyId) &&
+                    x.CreationDate >= Utc(start) && x.CreationDate < Utc(end))
                 .Select(x => new
                 {
                     x.ID, x.PurchaseNo, CreationDate = Local(x.CreationDate), x.TotalAmount, x.ReceivedAmount,
@@ -218,6 +225,8 @@ namespace NewAccountingSystem.Server.Controllers
 
             var journal = await _context.JournalEntries.AsNoTracking()
                 .Where(x => (x.TransactionTypeID == 6 || x.TransactionTypeID == 10) &&
+                    (!accountId.HasValue || x.AccountID == accountId || x.ReferencedAccountId == accountId) &&
+                    (!currencyId.HasValue || x.CurrencyID == currencyId) &&
                     x.CreationDate >= Utc(start) && x.CreationDate < Utc(end))
                 .Select(x => new
                 {
@@ -267,6 +276,8 @@ namespace NewAccountingSystem.Server.Controllers
 
             return Ok(new
             {
+                Accounts = await _context.Purchases.Select(x => new { id = x.AccountID, name = x.Account!.Code + " · " + x.Account.Name }).Distinct().OrderBy(x => x.name).ToListAsync(),
+                Currencies = await _context.Currencies.Select(c => new { c.ID, name = c.CurrencyName }).ToListAsync(),
                 StartDate = start, EndDate = end.AddDays(-1),
                 CompletedCount = completed.Count,
                 HoldCount = purchases.Count(x => x.IsHolded && !x.IsRefunded),

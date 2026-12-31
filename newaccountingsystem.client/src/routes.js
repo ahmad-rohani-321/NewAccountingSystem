@@ -16,6 +16,8 @@ export const sectionPaths = {
   profile: '/profile',
   messages: '/messages',
   accounts: '/accounts',
+  accountManagement: '/account',
+  contributors: '/account/contributors',
   items: '/inventory',
   inventorySetup: '/inventory/setup',
   stock: '/inventory/stock-items',

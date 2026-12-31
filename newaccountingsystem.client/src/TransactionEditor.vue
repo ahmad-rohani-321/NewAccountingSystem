@@ -1,4 +1,6 @@
 <script setup>
+
+import { useNumericField, money } from './numberFormat'
 import { computed, reactive, ref, watch } from 'vue'
 import { today } from '@internationalized/date'
 import { useToast } from '#imports'
@@ -9,6 +11,7 @@ import { t } from './locale'
 import { decimal, validAmount } from './accountAmounts'
 import { amountWords } from './amountWords'
 
+const numericField = useNumericField()
 const props = defineProps({ accounts: Array, currencies: Array, token: String })
 const emit = defineEmits(['close', 'saved', 'reload'])
 const toast = useToast()
@@ -102,7 +105,7 @@ async function save() {
           <StockDate v-model="form.date" :label="t('date')" />
         </UFormField>
         <UFormField name="amount" :label="t('currencyAmount')" required :help="amount && amountWords(amount, language)">
-          <UInput v-model="form.amount" dir="ltr" inputmode="decimal" class="w-full" />
+          <UInput v-bind="numericField(form, 'amount')" class="w-full" />
         </UFormField>
         <UCard v-for="side in ['debit', 'credit']" :key="side" variant="subtle" :ui="{ body: 'space-y-3' }">
           <UBadge :label="t(side)" :color="side === 'debit' ? 'neutral' : 'primary'" />
@@ -116,9 +119,9 @@ async function save() {
           </UFormField>
           <template v-if="preview && form[side + 'Id']">
             <UAlert v-for="key in form.creditId ? [side, side + 'After'] : [side]" :key="key" variant="soft" :color="key === side ? 'neutral' : 'primary'"
-              :title="t(key === side ? 'currentBalance' : 'afterBalance') + ' · ' + preview[key] + ' ' + currencyName(side)"
+              :title="t(key === side ? 'currentBalance' : 'afterBalance') + ' · ' + money(preview[key]) + ' ' + currencyName(side)"
               :description="amountWords(preview[key], language) + ' ' + currencyName(side)" />
-            <UBadge v-if="side === 'credit' && amount" variant="outline" :label="t('credit') + ' · ' + preview.converted" />
+            <UBadge v-if="side === 'credit' && amount" variant="outline" :label="t('credit') + ' · ' + money(preview.converted)" />
           </template>
         </UCard>
         <UFormField name="remarks" :label="t('remarks')" required>

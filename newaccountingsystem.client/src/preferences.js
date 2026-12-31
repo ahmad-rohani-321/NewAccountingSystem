@@ -1,4 +1,5 @@
-﻿import { ref, watch } from 'vue'
+import { ref, watch } from 'vue'
+import { applyNumberSettings } from './numberFormat'
 
 export const languages = [
   { label: 'English', value: 'en' },
@@ -22,6 +23,7 @@ export const calendar = preference('accounting.calendar', ['gregory', 'persian']
 export const languageCodes = { En: 'en', Ps: 'ps', Dr: 'fa' }
 
 export function applySettings(settings) {
+  applyNumberSettings(settings)
   language.value = languageCodes[settings.systemLanguage]
   calendar.value = settings.systemDate === 'HJ' ? 'persian' : 'gregory'
 }

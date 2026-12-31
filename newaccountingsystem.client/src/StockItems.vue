@@ -1,4 +1,5 @@
 <script setup>
+import { displayColumn, money, quantity, digits } from './numberFormat'
 import { computed, ref, watch } from 'vue'
 import { useToast } from '#imports'
 import { language } from './preferences'
@@ -19,7 +20,7 @@ const keys = props.alerts
   ? ['id', 'item', 'unit', 'warehouse', 'minimumQuantity', 'quantity']
   : ['item', 'unit', 'warehouse', 'quantity', 'stockPrice']
 const columns = computed(() => [
-  ...keys.map(accessorKey => ({ accessorKey, header: t(accessorKey) })),
+  ...keys.map(accessorKey => displayColumn(accessorKey, t(accessorKey))),
   ...(props.alerts ? [] : [{ id: 'actions', header: t('action') }]),
 ])
 const results = computed(() => {
@@ -84,7 +85,7 @@ function saved() {
       <template #header>
         <UInput v-model="search" icon="i-lucide-search" :placeholder="t('search')" :aria-label="t('search')"
           dir="auto" class="w-full sm:w-72" />
-        <UBadge color="neutral" variant="subtle" :label="t('records') + ' · ' + results.length" />
+        <UBadge color="neutral" variant="subtle" :label="t('records') + ' · ' + digits(results.length)" />
         <UButton v-if="!alerts" icon="i-lucide-plus" :label="t('newStock')" class="ms-auto"
           :disabled="loading" @click="editor = { mode: 'newStock' }" />
         <UFieldGroup class="w-full md:hidden">
@@ -97,10 +98,10 @@ function saved() {
         <UPageCard v-for="row in results" :key="row.id" :title="row.item" :description="row.warehouse"
           variant="naked" class="p-4 break-words" :ui="{ footer: 'flex flex-wrap items-center gap-2' }">
           <template #footer>
-            <UBadge v-if="alerts" color="neutral" variant="soft" :label="'#' + row.id" />
-            <UBadge :color="alerts ? 'warning' : 'primary'" variant="subtle" :label="row.quantity + ' ' + row.unit" />
+            <UBadge v-if="alerts" color="neutral" variant="soft" :label="'#' + digits(row.id)" />
+            <UBadge :color="alerts ? 'warning' : 'primary'" variant="subtle" :label="quantity(row.quantity) + ' ' + row.unit" />
             <UBadge color="neutral" variant="soft"
-              :label="alerts ? t('minimumQuantity') + ' · ' + row.minimumQuantity : t('stockPrice') + ' · ' + row.stockPrice" />
+              :label="alerts ? t('minimumQuantity') + ' · ' + quantity(row.minimumQuantity) : t('stockPrice') + ' · ' + money(row.stockPrice)" />
             <template v-if="!alerts">
               <UButton v-for="a in actions" :key="a.mode" size="sm" variant="soft" :icon="a.icon" :label="t(a.mode)"
                 :disabled="loading" @click="editor = { mode: a.mode, source: row }" />
@@ -117,7 +118,7 @@ function saved() {
             @click="order(key)" />
         </template>
         <template #quantity-cell="{ row }">
-          <UBadge variant="subtle" :color="alerts ? 'warning' : 'primary'" class="tabular-nums" :label="row.original.quantity" />
+          <UBadge variant="subtle" :color="alerts ? 'warning' : 'primary'" class="tabular-nums" :label="quantity(row.original.quantity)" />
         </template>
         <template #actions-cell="{ row }">
           <UFieldGroup class="print:hidden">

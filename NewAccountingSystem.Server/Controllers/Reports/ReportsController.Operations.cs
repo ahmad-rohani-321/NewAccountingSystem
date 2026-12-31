@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +7,38 @@ namespace NewAccountingSystem.Server.Controllers
 {
     public partial class ReportsController
     {
+        [HttpGet("GetOperationalReport/activity")]
+        public async Task<ActionResult> GetActivityReport(string period = "all", DateTime? startDate = null,
+            DateTime? endDate = null, string? search = null, CancellationToken ct = default)
+        {
+            var grants = await access.For(User);
+            if (!grants.Contains("activity")) return Forbid();
+            var actor = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var query = _context.UserHistories.AsNoTracking();
+            if (!grants.Contains("allRecords")) query = query.Where(x => x.CreatedByUserId == actor);
+            DateTime? from = null, to = null;
+            if (period != "all")
+            {
+                if (!TryGetDateRange(period, startDate, endDate, out var start, out var end))
+                    return BadRequest("historyDates");
+                from = start;
+                to = end.AddDays(-1);
+                query = query.Where(x => x.CreationDate >= Utc(start) && x.CreationDate < Utc(end));
+            }
+            var term = search?.Trim().ToLowerInvariant() ?? "";
+            if (term.Length > 120) return BadRequest("invalid");
+            if (term.Length > 0) query = query.Where(x =>
+                (x.CreatedByUser.UserName + " " + x.ModelName + " " + x.Details).ToLower().Contains(term));
+            var rows = await query.OrderByDescending(x => x.ID)
+                .Select(x => new { x.CreationDate, x.CreatedByUser.UserName, x.ModelName, x.Details }).ToListAsync(ct);
+            var table = new OperationalReportTableViewModel
+            {
+                Title = "activity", Columns = ["date", "userName", "action", "details"],
+                Rows = rows.Select(x => new object?[] { Local(x.CreationDate), x.UserName, x.ModelName, x.Details }).ToList()
+            };
+            return Ok(new { StartDate = from, EndDate = to, Tables = new[] { table } });
+        }
+
         [HttpGet("GetOperationalReportFilters/{report}")]
         public async Task<ActionResult> GetOperationalReportFilters(string report, CancellationToken cancellationToken)
         {
@@ -21,7 +54,9 @@ namespace NewAccountingSystem.Server.Controllers
             var warehouses = stock ? await _context.WareHouses.AsNoTracking().OrderBy(x => x.Name)
                 .Select(x => new { x.ID, x.Name }).ToListAsync(cancellationToken) : null;
             var items = stock ? await _context.Items.AsNoTracking().OrderBy(x => x.NativeName)
-                .Select(x => new { x.ID, Name = x.NativeName }).ToListAsync(cancellationToken) : null;
+                .Select(x => new { x.ID, Name = x.NativeName, x.CategoryId }).ToListAsync(cancellationToken) : null;
+            var categories = stock ? await _context.Categories.AsNoTracking().OrderBy(x => x.Name)
+                .Select(x => new { x.ID, x.Name }).ToListAsync(cancellationToken) : null;
             var accounts = trading || payments ? await _context.Accounts.AsNoTracking()
                 .Where(x => payments ? x.AccountTypeID == 1 || x.AccountTypeID == 2 : x.AccountTypeID == 3 ||
                     x.AccountTypeID == 4 || x.AccountTypeID == 5 || x.AccountTypeID == 10 ||
@@ -31,13 +66,13 @@ namespace NewAccountingSystem.Server.Controllers
             var currencies = trading || payments ? await _context.Currencies.AsNoTracking().OrderByDescending(x => x.IsMainCurrency)
                 .ThenBy(x => x.CurrencyName).Select(x => new { x.ID, Name = x.CurrencyName }).ToListAsync(cancellationToken) : null;
 
-            return Ok(new { Warehouses = warehouses, Items = items, Accounts = accounts, Currencies = currencies });
+            return Ok(new { Categories = categories, Warehouses = warehouses, Items = items, Accounts = accounts, Currencies = currencies });
         }
 
         [HttpGet("GetOperationalReport/{report}")]
         public async Task<ActionResult> GetOperationalReport(string report, string period = "month", DateTime? startDate = null,
             DateTime? endDate = null, int? warehouseId = null, int? itemId = null, int? accountId = null,
-            int? currencyId = null, string documentType = "all", CancellationToken cancellationToken = default)
+            int? currencyId = null, string documentType = "all", CancellationToken cancellationToken = default, int? categoryId = null)
         {
             if (report is not ("StockCard" or "WarehouseActivity" or "ItemTradeHistory" or "PaymentRegister" or "CreditTrades" or "AccountStatement") || !await Allowed(report)) return Forbid();
             var allOpenDocuments = report == "CreditTrades" && period == "all";
@@ -47,7 +82,7 @@ namespace NewAccountingSystem.Server.Controllers
             {
                 return BadRequest("historyDates");
             }
-            if (warehouseId <= 0 || itemId <= 0 || accountId <= 0 || currencyId <= 0 ||
+            if (categoryId <= 0 || warehouseId <= 0 || itemId <= 0 || accountId <= 0 || currencyId <= 0 ||
                 documentType is not ("all" or "sale" or "purchase"))
             {
                 return BadRequest("invalid");
@@ -74,6 +109,7 @@ namespace NewAccountingSystem.Server.Controllers
             {
                 var movements = await _context.StockTransactions.AsNoTracking()
                     .Where(x => x.CreationDate < Utc(end) && (!itemId.HasValue || x.StockBalance!.ItemID == itemId) &&
+                        (!categoryId.HasValue || x.StockBalance!.Item!.CategoryId == categoryId) &&
                         (!warehouseId.HasValue || x.StockBalance!.WarehouseID == warehouseId))
                     .OrderBy(x => x.CreationDate).ThenBy(x => x.ID)
                     .Select(x => new
@@ -91,6 +127,7 @@ namespace NewAccountingSystem.Server.Controllers
 
                 var balances = await _context.StockBalances.AsNoTracking()
                     .Where(x => (!itemId.HasValue || x.ItemID == itemId) &&
+                        (!categoryId.HasValue || x.Item!.CategoryId == categoryId) &&
                         (!warehouseId.HasValue || x.WarehouseID == warehouseId))
                     .Select(x => new { x.ItemID, x.WarehouseID, Item = x.Item!.NativeName,
                         Warehouse = x.Warehouse!.Name, BaseUnit = x.Item!.Unit!.Name })
@@ -206,7 +243,7 @@ namespace NewAccountingSystem.Server.Controllers
             }
             else if (report == "ItemTradeHistory")
             {
-                var rows = await GetItemTrades(start, end, accountId, currencyId, itemId, warehouseId, documentType, cancellationToken);
+                var rows = await GetItemTrades(start, end, accountId, currencyId, itemId, warehouseId, categoryId, documentType, cancellationToken);
                 AddTable("ItemTradeHistory", ["date", "transactionType", "number", "account", "item", "warehouse", "purchaseUnit", "quantity",
                     "baseQty", "unitPrice", "basePrice", "totalAmount", "profit", "currency", "purchaseStatus"],
                     rows.OrderByDescending(x => x.Date).ThenByDescending(x => x.Number)
@@ -220,7 +257,8 @@ namespace NewAccountingSystem.Server.Controllers
                 return BadRequest("error");
             }
 
-            return Ok(new { Tables = tables });
+            return Ok(new { Tables = tables, StartDate = allOpenDocuments ? (DateTime?)null : start,
+                EndDate = allOpenDocuments ? (DateTime?)null : end.AddDays(-1) });
         }
 
         private async Task<List<ReportDocumentViewModel>> GetOpenDocuments(DateTime? start, DateTime? end, int? accountId,
@@ -272,7 +310,7 @@ namespace NewAccountingSystem.Server.Controllers
         }
 
         private async Task<List<ReportItemTransactionViewModel>> GetItemTrades(DateTime start, DateTime end, int? accountId,
-            int? currencyId, int? itemId, int? warehouseId, string documentType, CancellationToken cancellationToken)
+            int? currencyId, int? itemId, int? warehouseId, int? categoryId, string documentType, CancellationToken cancellationToken)
         {
             var rows = new List<ReportItemTransactionViewModel>();
             if (documentType != "purchase")
@@ -280,7 +318,8 @@ namespace NewAccountingSystem.Server.Controllers
                 rows.AddRange(await _context.SalesDetails.AsNoTracking()
                     .Where(x => !x.Sale!.IsHolded && x.Sale!.CreationDate >= Utc(start) && x.Sale!.CreationDate < Utc(end) &&
                         (!accountId.HasValue || x.Sale!.AccountID == accountId) && (!currencyId.HasValue || x.Sale!.CurrencyID == currencyId) &&
-                        (!itemId.HasValue || x.ItemID == itemId) && (!warehouseId.HasValue || x.WarehouseID == warehouseId))
+                        (!itemId.HasValue || x.ItemID == itemId) && (!categoryId.HasValue || x.Item!.CategoryId == categoryId) &&
+                        (!warehouseId.HasValue || x.WarehouseID == warehouseId))
                     .Select(x => new ReportItemTransactionViewModel()
                     {
                         DocumentType = "entry5", IsRefunded = x.Sale!.IsRefunded, Number = x.Sale!.SaleNo, Date = Local(x.Sale!.CreationDate), Account = x.Sale!.Account!.Name ?? "",
@@ -294,7 +333,8 @@ namespace NewAccountingSystem.Server.Controllers
                 rows.AddRange(await _context.PurchaseDetails.AsNoTracking()
                     .Where(x => !x.Purchase!.IsHolded && x.Purchase!.CreationDate >= Utc(start) && x.Purchase!.CreationDate < Utc(end) &&
                         (!accountId.HasValue || x.Purchase!.AccountID == accountId) && (!currencyId.HasValue || x.Purchase!.CurrencyID == currencyId) &&
-                        (!itemId.HasValue || x.ItemID == itemId) && (!warehouseId.HasValue || x.WarehouseID == warehouseId))
+                        (!itemId.HasValue || x.ItemID == itemId) && (!categoryId.HasValue || x.Item!.CategoryId == categoryId) &&
+                        (!warehouseId.HasValue || x.WarehouseID == warehouseId))
                     .Select(x => new ReportItemTransactionViewModel()
                     {
                         DocumentType = "entry6", IsRefunded = x.Purchase!.IsRefunded, Number = x.Purchase!.PurchaseNo, Date = Local(x.Purchase!.CreationDate), Account = x.Purchase!.Account!.Name ?? "",

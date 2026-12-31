@@ -58,8 +58,8 @@ namespace NewAccountingSystem.Server.Data
                 }, 
                 new Settings
                 {
-                    Key = "", 
-                    Value = ""
+                    Key = "UseArabicNumbers",
+                    Value = "false" // this is true or false (false 123), true (۱۲۳)
                 }
             );
 

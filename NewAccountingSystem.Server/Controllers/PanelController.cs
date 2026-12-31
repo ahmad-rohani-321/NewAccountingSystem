@@ -36,7 +36,7 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
     [HttpGet]
     public async Task<IActionResult> Overview()
     {
-        var brand = await db.CompanyInformations.Select(c => new { c.Name,
+        var brand = await db.CompanyInformations.Select(c => new { c.Name, c.Address, c.FirstPhone, c.SecondPhone, c.Email,
             HasLogo = c.Logo != null && (c.Logo.StartsWith("data:image/png;base64,") || c.Logo.StartsWith("data:image/jpeg;base64,")) })
             .FirstOrDefaultAsync();
         var company = brand?.Name;
@@ -53,7 +53,9 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
         await Count("sales", db.Sales.Where(x => all || x.CreatedByUserId == Actor));
         await Count("purchases", db.Purchases.Where(x => all || x.CreatedByUserId == Actor));
         await Count("items", db.Items);
-        await Count("accounts", db.Accounts);
+        if (!AccountsController.Finance(User)) grants.Remove("accounts");
+        await Count("accounts", db.Accounts.Where(a => a.AccountTypeID == 1 || a.AccountTypeID == 2 ||
+            a.AccountTypeID == 6 || a.AccountTypeID == 7));
         if (InventoryController.Manager(User))
             await Count("stock", db.StockBalances.Where(b => b.Quantity > 0)
                 .Select(b => new { b.ItemID, b.WarehouseID }).Distinct());
@@ -64,10 +66,11 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
         return Ok(new
         {
             canCreateAccount = grants.Contains("accounts") && AccountsController.Finance(User),
+            canViewContributors = grants.Contains("accounts") && AccountsController.SharesAllowed(User),
             canManageCurrencies = AccountsController.Finance(User),
             canPostTransactions = grants.Contains("journal") && AccountsController.Finance(User),
             canManageInventory = InventoryController.Manager(User),
-            company, hasLogo = brand!.HasLogo,
+            company, hasLogo = brand!.HasLogo, companyInfo = brand,
             grants = grants.Where(key => key == "itemPrices" ? AccountsController.Finance(User) :
                 key is not ("stockHistory" or "stock" or "minAlerts") || InventoryController.Manager(User))
                 .Append("messages").Append("currencies").Append("profile"),
@@ -84,10 +87,14 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
 
     [HttpGet("records/{section}")]
     public async Task<IActionResult> Records(string section, [FromQuery] int page = 1, [FromQuery] string? search = null,
-        [FromQuery] int? accountType = null, [FromQuery] string? sort = null, [FromQuery] bool descending = true)
+        [FromQuery] int? accountType = null, [FromQuery] string? sort = null, [FromQuery] bool descending = true,
+        [FromQuery] bool full = false)
     {
         var grants = await access.For(User);
-        if (!grants.Contains(section)) return Forbid();
+        var accountList = section is "accounts" or "accountManagement" or "contributors";
+        if (!grants.Contains(accountList ? "accounts" : section)) return Forbid();
+        if (accountList && !AccountsController.Finance(User)) return Forbid();
+        if (section == "contributors" && !AccountsController.SharesAllowed(User)) return Forbid();
         if (section == "stock" && !InventoryController.Manager(User)) return Forbid();
         if (page is < 1 or > 1000000 || search?.Length > 120) return BadRequest();
         var term = search?.Trim().ToLowerInvariant() ?? "";
@@ -117,16 +124,27 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
             };
             return ordered == null ? BadRequest() : await List(ordered.ThenBy(x => x.ID));
         }
-        if (section == "accounts")
+        if (accountList)
         {
-            var types = await db.AccountTypes.OrderBy(t => t.ID).Select(t => t.ID).ToListAsync();
+            int[] group = section switch
+            {
+                "accountManagement" => [3, 4, 5, 9, 10],
+                "contributors" => [8],
+                _ => [1, 2, 6, 7]
+            };
+            var types = await db.AccountTypes.Where(t => group.Contains(t.ID)).OrderBy(t => t.ID).Select(t => t.ID).ToListAsync();
             if (accountType.HasValue && !types.Contains(accountType.Value)) return BadRequest();
-            var accounts = db.Accounts.AsNoTracking();
+            var accounts = db.Accounts.AsNoTracking().Where(a => group.Contains(a.AccountTypeID));
+            var people = section != "accounts";
+            if (people) accounts = accounts.Where(a => db.AccountContacts.Any(c => c.AccountID == a.ID));
             if (accountType.HasValue) accounts = accounts.Where(x => x.AccountTypeID == accountType.Value);
-            if (term.Length > 0) accounts = accounts.Where(x => (x.Name + " " + x.Code).ToLower().Contains(term));
+            if (term.Length > 0) accounts = accounts.Where(x => (x.Name + " " + x.Code).ToLower().Contains(term)
+                || x.ID.ToString() == term || people && db.AccountContacts.Any(c => c.AccountID == x.ID &&
+                    ((c.FirstPhone ?? "") + " " + c.SecondPhone + " " + c.NIC + " " + c.Email + " " + c.Address).ToLower().Contains(term)));
             var ordered = sort switch
             {
                 null => accounts.OrderByDescending(x => x.ID),
+                "id" => descending ? accounts.OrderByDescending(x => x.ID) : accounts.OrderBy(x => x.ID),
                 "name" => descending ? accounts.OrderByDescending(x => x.Name!.ToLower()) : accounts.OrderBy(x => x.Name!.ToLower()),
                 "code" => descending ? accounts.OrderByDescending(x => x.Code!.ToLower()) : accounts.OrderBy(x => x.Code!.ToLower()),
                 "accountType" => descending ? accounts.OrderByDescending(x => x.AccountTypeID) : accounts.OrderBy(x => x.AccountTypeID),
@@ -136,9 +154,17 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
             };
             if (ordered == null) return BadRequest();
             const int size = 15;
-            var rows = await ordered.ThenByDescending(x => x.ID).Skip((page - 1) * size).Take(size)
+            IQueryable<Models.Accounts.Account> listing = ordered.ThenByDescending(x => x.ID);
+            if (!full) listing = listing.Skip((page - 1) * size).Take(size);
+            var records = await listing
                 .Select(x => new { x.ID, x.Name, x.Code, accountType = x.AccountTypeID, x.IsActive, date = x.CreationDate })
                 .ToListAsync();
+            var ids = records.Select(x => x.ID).ToArray();
+            var contacts = await db.AccountContacts.Where(c => people && ids.Contains(c.AccountID))
+                .Select(c => new { c.AccountID, c.FirstPhone, c.SecondPhone, nic = c.NIC, c.Email, c.Address }).ToListAsync();
+            var byId = contacts.ToLookup(c => c.AccountID);
+            var rows = records.Select(x => new { x.ID, x.Name, x.Code, x.accountType, x.IsActive, x.date,
+                contact = byId[x.ID].FirstOrDefault() });
             return Ok(new { types, total = await accounts.CountAsync(), rows });
         }
         if (section == "users")

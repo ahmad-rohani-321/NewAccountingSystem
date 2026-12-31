@@ -1,4 +1,6 @@
 <script setup>
+
+import { useNumericField, money, digits, displayColumn, displayValue } from './numberFormat'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useToast } from '#imports'
 import { today } from '@internationalized/date'
@@ -13,6 +15,7 @@ import StockDate from './StockDate.vue'
 import PurchaseEditor from './PurchaseEditor.vue'
 import PurchaseBalance from './PurchaseBalance.vue'
 
+const numericField = useNumericField()
 const props = defineProps({ sale: Boolean, creating: Boolean, panel: Object, token: String })
 const emit = defineEmits(['reload', 'navigate'])
 const toast = useToast()
@@ -48,10 +51,10 @@ watch(calendar, (system, previous) => {
   }
 }, { immediate: true })
 const fields = ['number', 'account', 'currency', 'totalAmount', 'paid', 'remainingAmount', 'lineCount', 'remarks', 'purchaseStatus', 'date']
-const columns = computed(() => [...fields, 'action'].map(accessorKey => ({ accessorKey, header: t(accessorKey) })))
+const columns = computed(() => [...fields, 'action'].map(accessorKey => displayColumn(accessorKey, t(accessorKey))))
 const lineFields = ['item', 'purchaseUnit', 'quantity', 'unitPrice', 'totalAmount', 'warehouse', 'remarks']
 const lineColumns = computed(() => lineFields.map((field, i) => ({
-  accessorKey: ['itemName', 'unitName', 'quantity', 'unitPrice', 'totalAmount', 'warehouseName', 'remarks'][i], header: t(field),
+  accessorKey: ['itemName', 'unitName', 'quantity', 'unitPrice', 'totalAmount', 'warehouseName', 'remarks'][i], header: t(field), cell: ({ getValue }) => displayValue(field, getValue()),
 })))
 const format = iso => dateText(calendarDate(iso, calendar.value))
 const status = row => t(row.refunded ? 'refunded' : row.held ? 'held' : Number(row.remainingAmount) ? 'outstanding' : 'settled')
@@ -194,11 +197,11 @@ function print() { window.print() }
       @print="id => execute(() => showInvoice(id, true))" @submit="save" @cancel="close" @reset="execute(resetNew)" />
   </UContainer>
   <UCard v-else-if="mode === 'details'" class="purchase-print bg-elevated min-w-0" :ui="{ body: 'space-y-4', footer: 'flex gap-2 print:hidden' }">
-    <UPageCard variant="naked" :title="panel.company + ' · ' + t('number') + ' ' + selected.number"
-      :description="[selected.account, format(selected.iso), selected.currencyName, status(selected)].join(' · ')" />
+    <UPageCard variant="naked" :title="panel.company + ' · ' + t('number') + ' ' + digits(selected.number)"
+      :description="[selected.account, digits(format(selected.iso)), selected.currencyName, status(selected)].join(' · ')" />
     <UTable :columns="lineColumns" :data="selected.lines" :ui="{ td: 'text-start whitespace-normal', th: 'text-start whitespace-normal' }" />
     <UPageGrid class="grid-cols-1 sm:grid-cols-3 gap-3">
-      <UPageCard v-for="k in ['totalAmount', 'paid', 'remainingAmount']" :key="k" :title="t(k)" :description="selected[k] + ' ' + selected.currencyName" />
+      <UPageCard v-for="k in ['totalAmount', 'paid', 'remainingAmount']" :key="k" :title="t(k)" :description="money(selected[k]) + ' ' + selected.currencyName" />
     </UPageGrid>
     <UAlert v-if="selected.remarks" variant="soft" color="neutral" :title="t('remarks')" :description="selected.remarks" />
     <template #footer>
@@ -226,7 +229,7 @@ function print() { window.print() }
     </UCard>
     <UCard class="bg-elevated min-w-0 overflow-hidden" :ui="{ header: 'flex flex-wrap gap-3 justify-between items-center', body: 'p-0 sm:p-0' }">
       <template #header>
-        <UBadge variant="subtle" :label="t('records') + ' · ' + results.length" />
+        <UBadge variant="subtle" :label="t('records') + ' · ' + digits(results.length)" />
         <UInput v-model="search" dir="auto" :placeholder="t('historySearch')" :aria-label="t('historySearch')" icon="i-lucide-search" />
         <UFieldGroup class="w-full lg:hidden">
           <USelect :model-value="sort || undefined" :items="fields.map(value => ({ value, label: t(value) }))" class="grow"
@@ -236,11 +239,11 @@ function print() { window.print() }
       </template>
       <UPageList v-if="results.length" divide class="lg:hidden">
         <UPageCard v-for="row in results" :key="row.id" variant="naked" class="p-4 break-words"
-          :title="'#' + row.number + ' · ' + row.account" :description="[row.date, row.currency, row.remarks].filter(Boolean).join(' · ')"
+          :title="'#' + digits(row.number) + ' · ' + row.account" :description="[digits(row.date), row.currency, row.remarks].filter(Boolean).join(' · ')"
           :ui="{ footer: 'flex flex-wrap gap-2 items-center' }">
           <template #footer>
             <UBadge :label="row.purchaseStatus" variant="soft" />
-            <UBadge v-for="key in ['totalAmount', 'paid', 'remainingAmount', 'lineCount']" :key="key" color="neutral" variant="soft" :label="t(key) + ' · ' + row[key]" />
+            <UBadge v-for="key in ['totalAmount', 'paid', 'remainingAmount', 'lineCount']" :key="key" color="neutral" variant="soft" :label="t(key) + ' · ' + displayValue(key, row[key])" />
             <UDropdownMenu :items="actions(row)">
               <UButton icon="i-lucide-ellipsis" :label="t('action')" variant="outline" :disabled="busy" />
             </UDropdownMenu>
@@ -274,7 +277,7 @@ function print() { window.print() }
           <UAlert v-if="mode === 'refund' && selected.held" color="warning" variant="soft" :title="t('heldRefundNote')" />
           <UPageCard variant="subtle" :title="selected.account">
             <UBadge v-for="key in ['totalAmount', 'paid', 'remainingAmount']" :key="key" class="whitespace-normal"
-              variant="soft" color="neutral" :label="t(key) + ' · ' + selected[key] + ' (' + amountWords(selected[key], language) + ')'" />
+              variant="soft" color="neutral" :label="t(key) + ' · ' + money(selected[key]) + ' (' + amountWords(selected[key], language) + ')'" />
             <PurchaseBalance :sale="sale" :account="sale ? selected.customer : selected.supplier" :currency="selected.currency" />
           </UPageCard>
           <UFormField name="bank" :label="t('bank')" :required="mode === 'payment' || Number(decimal(settlement.amount)) > 0">
@@ -282,9 +285,9 @@ function print() { window.print() }
             <template #help><PurchaseBalance :sale="sale" :account="settlement.bank" :currency="selected.currency" /></template>
           </UFormField>
           <UFormField name="amount" :label="t('currencyAmount')" :required="mode === 'payment'" :help="amountWords(decimal(settlement.amount), language)">
-            <UInput v-model="settlement.amount" dir="ltr" inputmode="decimal" class="w-full" placeholder="0" />
+            <UInput v-bind="numericField(settlement, 'amount')" class="w-full" />
           </UFormField>
-          <UAlert v-if="mode === 'payment'" variant="soft" :title="t('remainingAmount') + ' · ' + after" :description="amountWords(after, language)" />
+          <UAlert v-if="mode === 'payment'" variant="soft" :title="t('remainingAmount') + ' · ' + money(after)" :description="amountWords(after, language)" />
           <UFormField name="remarks" :label="t('remarks')">
             <UTextarea v-model="settlement.remarks" dir="auto" class="w-full" />
           </UFormField>

@@ -1,4 +1,6 @@
 <script setup>
+
+import { useNumericField, quantity, digits } from './numberFormat'
 import { computed, onMounted, ref, watch } from 'vue'
 import { today } from '@internationalized/date'
 import { calendar } from './preferences'
@@ -7,6 +9,7 @@ import { decimal, validAmount } from './accountAmounts'
 import { t } from './locale'
 import StockDate from './StockDate.vue'
 
+const numericField = useNumericField()
 const props = defineProps({ mode: String, source: Object, token: String })
 const emit = defineEmits(['cancel', 'reload', 'saved'])
 const entry = props.mode === 'newStock'
@@ -88,9 +91,9 @@ async function save() {
 
 <template>
   <UPageCard variant="naked" :title="t(mode)" :icon="entry ? 'i-lucide-package-plus' : transfer ? 'i-lucide-arrow-left-right' : 'i-lucide-package-minus'"
-    :description="source ? [source.item, source.quantity + ' ' + source.unit, source.warehouse].join(' · ') : undefined" />
+    :description="source ? [source.item, quantity(source.quantity) + ' ' + source.unit, source.warehouse].join(' · ') : undefined" />
   <UAlert v-if="source && source.quantity !== source.available" color="neutral" variant="soft"
-    :title="t('sourceBalance') + ' · ' + source.available + ' ' + source.unit" />
+    :title="t('sourceBalance') + ' · ' + quantity(source.available) + ' ' + source.unit" />
   <UAlert v-if="error" color="error" :title="t(error)" :actions="!options ? [{ label: t('retry'), onClick: load }] : []" />
   <UProgress v-if="!options && !error" />
   <UForm v-if="options" :state="rows" :disabled="busy" class="space-y-4" @submit="save">
@@ -98,7 +101,7 @@ async function save() {
     <UCard v-for="(row, index) in rows" :key="row.key" class="bg-elevated"
       :ui="{ header: 'flex items-center justify-between gap-2', body: 'space-y-4' }">
       <template v-if="entry" #header>
-        <UBadge variant="subtle" :label="t('bulkRow') + ' ' + (index + 1)" />
+        <UBadge variant="subtle" :label="t('bulkRow') + ' ' + digits(index + 1)" />
         <UButton type="button" icon="i-lucide-trash-2" color="error" variant="ghost" size="sm" :label="t('removeRow')"
           :disabled="busy || rows.length === 1" @click="rows.splice(index, 1)" />
       </template>
@@ -124,10 +127,10 @@ async function save() {
           <USelect v-model="row.typeId" :items="types" value-key="id" label-key="name" :placeholder="t('transactionType')" class="w-full" />
         </UFormField>
         <UFormField :label="t('quantity')" required>
-          <UInput v-model="row.quantity" name="quantity" inputmode="decimal" dir="ltr" class="w-full" />
+          <UInput v-bind="numericField(row, 'quantity', 'inventory')" name="quantity" class="w-full" />
         </UFormField>
         <UFormField v-if="entry" :label="t('purchaseBasePrice')">
-          <UInput v-model="row.price" name="price" inputmode="decimal" dir="ltr" placeholder="0" class="w-full" />
+          <UInput v-bind="numericField(row, 'price')" name="price" class="w-full" />
         </UFormField>
         <UFormField :label="t('remarks')" :required="!entry" :class="entry ? 'sm:col-span-2 lg:col-span-3' : 'lg:col-span-2'">
           <UInput v-model="row.remarks" name="remarks" dir="auto" class="w-full" />

@@ -144,7 +144,7 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
         var settings = await db.Settings.Where(s => s.Key == "InvoiceLanguage" || s.Key == "InvoiceDate" ||
             s.Key == "SaleInvoicePrintPageType").ToDictionaryAsync(s => s.Key!, s => s.Value);
         var lines = await db.SalesDetails.Where(d => d.SaleID == id).OrderBy(d => d.ID)
-            .Select(d => new { d.ItemID, item = d.Item!.NativeName, d.UnitConversion!.SubUnitID,
+            .Select(d => new { d.ItemID, item = d.Item!.NativeName, d.Item.AliasName, d.UnitConversion!.SubUnitID,
                 unit = d.UnitConversion.SubUnit!.Name, d.Quantity, d.PerPrice, d.TotalPrice, d.Remarks }).ToListAsync();
         return Ok(new
         {
@@ -152,14 +152,15 @@ public sealed class SalesController(ApplicationDbContext db, PanelAccess access)
                 new { c.Name, c.FirstPhone, c.SecondPhone, c.Address, c.Email }).FirstOrDefaultAsync(),
             settings, number = sale.SaleNo, date = TimeZoneInfo.ConvertTimeFromUtc(sale.CreationDate, Kabul).ToString("yyyy-MM-dd"),
             customer = sale.Account!.Name, sale.Account.Code, currency = sale.Currency!.CurrencyName,
+            currencySymbol = sale.Currency.CurrencySymbole,
             held = sale.IsHolded, refunded = sale.IsRefunded, sale.Remarks,
             totalAmount = N(sale.TotalAmount), receivedAmount = N(sale.ReceivedAmount),
             previousBalance = previous.HasValue ? N(previous.Value) : null,
             remainingAmount = N(sale.RemainingAmount + (sale.IsHolded || sale.IsRefunded ? 0 : previous ?? 0)),
-            lines = lines.GroupBy(d => new { d.ItemID, d.item, d.SubUnitID, d.unit, d.PerPrice,
+            lines = lines.GroupBy(d => new { d.ItemID, d.item, d.AliasName, d.SubUnitID, d.unit, d.PerPrice,
                 remarks = string.IsNullOrWhiteSpace(d.Remarks) ? "" : d.Remarks }).Select(g => new
             {
-                g.Key.item, g.Key.unit, g.Key.remarks, unitPrice = N(g.Key.PerPrice),
+                g.Key.item, g.Key.AliasName, g.Key.unit, g.Key.remarks, unitPrice = N(g.Key.PerPrice),
                 quantity = N(g.Sum(d => d.Quantity)), totalAmount = N(g.Sum(d => d.TotalPrice))
             })
         });

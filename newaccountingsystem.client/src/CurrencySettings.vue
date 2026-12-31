@@ -1,8 +1,11 @@
 <script setup>
+
+import { useNumericField, money, digits } from './numberFormat'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useToast } from '#imports'
 import { localized, t as translate } from './locale'
 
+const numericField = useNumericField()
 const props = defineProps({ token: String, editable: Boolean, setupLocale: String })
 const emit = defineEmits(['reload', 'busy'])
 const t = key => props.setupLocale ? localized(key, props.setupLocale) : translate(key)
@@ -33,7 +36,7 @@ async function convert() {
   converted.value = ''
   try {
     const data = await request('/convert?' + query)
-    converted.value = data.result + ' ' + active.value.find(x => x.id === to).symbol
+    converted.value = money(data.result) + ' ' + active.value.find(x => x.id === to).symbol
   } catch (e) {
     error.value = e instanceof TypeError ? 'error' : e.message
   } finally { busy.value = false }
@@ -178,7 +181,7 @@ onMounted(() => refresh())
         <UForm :state="conversion" :disabled="busy" @submit="convert">
           <UPageGrid class="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-end gap-4">
             <UFormField :label="t('currencyAmount')">
-              <UInput v-model="conversion.amount" inputmode="decimal" dir="ltr" class="w-full" />
+              <UInput v-bind="numericField(conversion, 'amount')" class="w-full" />
             </UFormField>
             <UFormField v-for="key in ['from', 'to']" :key="key" :label="t(key === 'from' ? 'currencyFrom' : 'currencyTo')">
               <USelect v-model="conversion[key]" :items="choices" class="w-full" />
@@ -196,9 +199,9 @@ onMounted(() => refresh())
             <UPageCard variant="naked" :title="row.name" :description="row.primary ? t('mainCurrency') : row.symbol" />
             <UFormField v-for="key in ['main', 'sub']" :key="key" :label="t(key + 'Amount')"
               :hint="key === 'main' ? main?.symbol : row.symbol" :error="valid(row[key]) ? undefined : t('rateRule')">
-              <UInput v-model="row[key]" dir="ltr" inputmode="decimal" class="w-full" :name="key + row.id" />
+              <UInput v-bind="numericField(row, key)" class="w-full" :name="key + row.id" />
             </UFormField>
-            <UPageCard variant="naked" :title="t('unitRate')" :description="preview(row) + ' ' + row.symbol"
+            <UPageCard variant="naked" :title="t('unitRate')" :description="digits(preview(row)) + ' ' + row.symbol"
               :ui="{ title: 'text-sm font-medium text-muted', description: 'text-lg font-semibold text-primary tabular-nums' }" />
           </UPageGrid>
         </UCard>

@@ -4,10 +4,9 @@ import { today } from '@internationalized/date'
 import { calendarDate, dateText, readDate, timeZone } from './calendar'
 import { language, calendar } from './preferences'
 import { localized, t } from './locale'
-import StockDate from './StockDate.vue'
-import ReportTable from './ReportTable.vue'
-import ReportDashboard from './ReportDashboard.vue'
-import ReportBalanceSheet from './ReportBalanceSheet.vue'
+import ReportFilters from './components/reports/ReportFilters.vue'
+import ReportLayout from './components/reports/ReportLayout.vue'
+import { makeDocument } from './components/reports/document'
 
 const props = defineProps({ report: String, panel: Object })
 const emit = defineEmits(['reload'])
@@ -15,6 +14,7 @@ const name = props.report
 const sheet = name === 'BalanceSheet'
 const accounts = name === 'AccountBalancesDashboard'
 const operational = !sheet && !name.endsWith('Dashboard')
+const activity = name === 'activity'
 const credit = name === 'CreditTrades'
 const note = {
   AccountStatement: 'reportOpenNote', CreditTrades: 'reportOpenNote', WarehouseActivity: 'reportWarehouseNote',
@@ -25,11 +25,12 @@ const options = ref({})
 const data = ref()
 const busy = ref(false)
 const error = ref('')
-const excel = ref('')
+const applied = ref()
+const documentModel = computed(() => data.value && makeDocument(name, data.value, props.panel, applied.value))
 const dates = ['startDate', 'endDate']
 const filters = reactive({
-  period: sheet ? 'today' : credit ? 'all' : 'month', startDate: '', endDate: '',
-  warehouseId: 0, itemId: 0, accountId: 0, accountTypeId: 0, currencyId: 0, documentType: 'all',
+  period: sheet ? 'today' : credit || activity ? 'all' : 'month', startDate: '', endDate: '',
+  search: '', categoryId: 0, warehouseId: 0, itemId: 0, accountId: 0, accountTypeId: 0, currencyId: 0, documentType: 'all',
 })
 watch(calendar, (current, previous) => {
   for (const key of dates) {
@@ -38,7 +39,7 @@ watch(calendar, (current, previous) => {
   }
 }, { immediate: true })
 const periods = computed(() => Object.entries({
-  ...(credit ? { all: 'reportAll' } : {}), today: 'today', week: 'reportWeek', month: 'reportMonth',
+  ...(credit ? { all: 'reportAll' } : activity ? { all: 'all' } : {}), today: 'today', week: 'reportWeek', month: 'reportMonth',
   sixMonths: 'reportSix', year: 'reportYear', ...(sheet ? { date: 'reportDate' } : {}), custom: 'reportCustom',
 }).map(([value, label]) => ({ value, label: localized(label, language.value, name) })))
 const dateFields = computed(() => filters.period === 'custom' ? dates : filters.period === 'date' ? ['endDate'] : [])
@@ -55,12 +56,17 @@ const menus = computed(() => {
     add('accountTypeId', 'accountType', (o.accountTypes || []).map(x => ({ id: x.id, name: t('type' + x.id) })))
     add('accountId', 'account', (o.accounts || []).filter(x => !filters.accountTypeId || filters.accountTypeId === x.accountTypeID)
       .map(x => ({ id: x.id, name: x.name + ' (' + x.code + ')' })))
+    add('currencyId', 'currency', (o.currencies || []).map(x => ({ id: x.id, name: x.currencyName })))
   } else if (sheet) {
     add('currencyId', 'currency', (o.currencies || []).map(x => ({ id: x.id, name: x.currencyName })))
   } else if (operational) {
     add('warehouseId', 'warehouse', o.warehouses, name === 'StockCard')
-    add('itemId', 'item', o.items, name === 'StockCard')
+    add('categoryId', 'category', o.categories)
+    add('itemId', 'item', o.items?.filter(x => !filters.categoryId || x.categoryId === filters.categoryId), name === 'StockCard')
     add('accountId', 'account', o.accounts, name === 'AccountStatement')
+    add('currencyId', 'currency', o.currencies)
+  } else {
+    add('accountId', name === 'SalesDashboard' ? 'customer' : 'supplier', o.accounts)
     add('currencyId', 'currency', o.currencies)
   }
   return fields
@@ -84,7 +90,7 @@ async function run(init = false) {
   error.value = ''
   data.value = null
   try {
-    if (operational && (init || !Object.keys(options.value).length)) {
+    if (operational && !activity && (init || !Object.keys(options.value).length)) {
       const choices = await get('OperationalReportFilters/' + name, signal)
       if (signal.aborted) return
       options.value = choices
@@ -94,6 +100,7 @@ async function run(init = false) {
       return
     }
     const query = new URLSearchParams()
+    if (activity && filters.search.trim()) query.set('search', filters.search.trim())
     if (!accounts) query.set('period', filters.period)
     for (const { key } of menus.value) if (filters[key]) query.set(key, filters[key])
     if (credit || name === 'ItemTradeHistory') query.set('documentType', filters.documentType)
@@ -106,14 +113,19 @@ async function run(init = false) {
     if (sheet) query.set('lang', language.value)
     const result = await get((operational ? 'OperationalReport/' : '') + name + '?' + query, signal)
     if (signal.aborted) return
-    if (accounts) options.value = { accounts: result.accounts, accountTypes: result.accountTypes }
-    if (sheet) {
-      options.value = { currencies: result.currencies }
-      filters.currencyId = result.currency.id
-      query.set('currencyId', result.currency.id)
-      query.set('excel', 'true')
-      excel.value = endpoint + name + '?' + query
+    if (!operational) options.value = result
+    if (sheet) filters.currencyId = result.currency.id
+    const labels = menus.value.filter(m => filters[m.key]).map(m =>
+      m.label + ' · ' + m.values.find(v => v.id === filters[m.key])?.name)
+    if (query.has('documentType') && filters.documentType !== 'all')
+      labels.push(t(filters.documentType === 'sale' ? 'entry5' : 'entry6'))
+    if (activity) {
+      labels.push(t(props.panel.grants.includes('allRecords') ? 'all' : 'own'))
+      if (query.has('search')) labels.push(t('search') + ' · ' + query.get('search'))
     }
+    if (credit && filters.period === 'all') labels.push(t('reportAll'))
+    applied.value = { time: new Date(), reference: name + '-' + Date.now().toString(36).toUpperCase(),
+      filters: labels, currencyId: filters.currencyId }
     data.value = result
   } catch (e) {
     if (!signal.aborted) error.value = t(e.message) === e.message ? 'error' : e.message
@@ -121,11 +133,13 @@ async function run(init = false) {
 }
 function change(key, value) {
   filters[key] = value
+  if (dates.includes(key)) return
+  if (key === 'categoryId') filters.itemId = 0
   if (key === 'accountTypeId') filters.accountId = 0
   if (!operational && (sheet || filters.period !== 'custom')) run()
 }
 watch(() => props.panel, () => run(true), { immediate: true })
-watch(language, () => { if (sheet) run() })
+watch(language, () => run(true))
 watch(() => [filters.startDate, filters.endDate], (_, __, cleanup) => {
   if (!sheet || !dateFields.value.length) return
   const timer = setTimeout(() => run(), 300)
@@ -134,38 +148,11 @@ watch(() => [filters.startDate, filters.endDate], (_, __, cleanup) => {
 </script>
 
 <template>
-  <UCard class="bg-elevated min-w-0">
-    <UForm :state="filters" @submit="run()">
-      <UPageGrid class="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-end">
-        <UFormField v-for="menu in menus" :key="menu.key" :name="menu.key" :label="menu.label" :required="menu.required">
-          <USelectMenu :model-value="filters[menu.key]" :items="menu.values" value-key="id" label-key="name"
-            :search-input="{ placeholder: t('search'), dir: 'auto' }" class="w-full" @update:model-value="change(menu.key, $event)" />
-        </UFormField>
-        <UFormField v-if="credit || report === 'ItemTradeHistory'" name="documentType" :label="t('transactionType')">
-          <USelect v-model="filters.documentType" class="w-full" :items="[
-            { value: 'all', label: t('all') }, { value: 'purchase', label: t('entry6') }, { value: 'sale', label: t('entry5') },
-          ]" />
-        </UFormField>
-        <UFormField v-if="!accounts" name="period" :label="t('reportPeriod')">
-          <USelect :model-value="filters.period" :items="periods" class="w-full" @update:model-value="change('period', $event)" />
-        </UFormField>
-        <UFormField v-for="key in dateFields" :key="key" :name="key" :label="t(filters.period === 'date' ? 'date' : key)" required>
-          <StockDate v-model="filters[key]" :label="t(key)" />
-        </UFormField>
-        <UButton type="submit" block icon="i-lucide-search" :loading="busy" :label="t('search')" />
-      </UPageGrid>
-    </UForm>
-    <template v-if="note" #footer>
-      <UPageCard variant="naked" icon="i-lucide-info" :description="t(note)" />
-    </template>
-  </UCard>
+  <ReportFilters :filters="filters" :menus="menus" :periods="periods" :date-fields="dateFields" :note="note"
+    :report="name" :busy="busy" :credit="credit" :accounts="accounts" @change="change" @run="run()" />
   <UAlert v-if="error" color="error" variant="soft" :title="t(error)"
     :actions="error === 'error' ? [{ label: t('retry'), onClick: () => run(true) }] : []" />
   <UProgress v-else-if="busy" />
-  <template v-else-if="data">
-    <ReportBalanceSheet v-if="sheet" :data="data" :excel="excel" />
-    <ReportDashboard v-else-if="!operational" :data="data" :report="report" />
-    <ReportTable v-for="table in data.tables" v-else :key="table.title" v-bind="table" />
-  </template>
+  <ReportLayout v-else-if="documentModel" :model="documentModel" />
   <UAlert v-else color="neutral" variant="soft" icon="i-lucide-list-filter" :title="t('reportRequired')" />
 </template>

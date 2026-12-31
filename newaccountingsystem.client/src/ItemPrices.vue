@@ -1,9 +1,12 @@
 <script setup>
+
+import { useNumericField, money, digits } from './numberFormat'
 import { computed, ref, watch } from 'vue'
 import { useToast } from '#imports'
 import { t } from './locale'
 import { decimal, validAmount } from './accountAmounts'
 
+const numericField = useNumericField()
 const props = defineProps({ panel: Object, token: String })
 const emit = defineEmits(['reload'])
 const toast = useToast()
@@ -56,7 +59,7 @@ watch(() => props.panel, () => request(), { immediate: true })
 <template>
   <UCard class="min-w-0 overflow-hidden bg-elevated" :ui="{ body: 'p-0 sm:p-0', header: 'flex flex-wrap items-center justify-between gap-3' }">
     <template #header>
-      <UBadge variant="subtle" :label="t('records') + ' · ' + visible.length" />
+      <UBadge variant="subtle" :label="t('records') + ' · ' + digits(visible.length)" />
       <UInput v-model="search" dir="auto" icon="i-lucide-search" :placeholder="t('search')" :aria-label="t('search')" />
     </template>
     <UAlert v-if="error && !edit" color="error" :title="t(error)" :actions="[{ label: t('retry'), onClick: () => request() }]" />
@@ -66,7 +69,7 @@ watch(() => props.panel, () => request(), { immediate: true })
         :ui="{ footer: 'flex items-center justify-between gap-2' }">
         <template #leading><UAvatar :src="row.photo || undefined" icon="i-lucide-package" /></template>
         <template #footer>
-          <UBadge variant="soft" :label="t('salePrice') + ' · ' + row.price" />
+          <UBadge variant="soft" :label="t('salePrice') + ' · ' + money(row.price)" />
           <UButton icon="i-lucide-pencil" color="neutral" variant="outline" :label="t('inventoryEdit')" @click="openEditor(row)" />
         </template>
       </UPageCard>
@@ -76,7 +79,7 @@ watch(() => props.panel, () => request(), { immediate: true })
         <UUser :name="row.original.name" :description="row.original.sku" :avatar="{ src: row.original.photo || undefined, icon: 'i-lucide-package' }" />
       </template>
       <template #unit-cell="{ row }">{{ row.original.unit }}</template>
-      <template #salePrice-cell="{ row }"><UBadge dir="ltr" variant="soft" :label="row.original.price" /></template>
+      <template #salePrice-cell="{ row }"><UBadge dir="ltr" variant="soft" :label="money(row.original.price)" /></template>
       <template #inventoryEdit-cell="{ row }">
         <UButton icon="i-lucide-pencil" color="neutral" variant="outline" :label="t('inventoryEdit')" @click="openEditor(row.original)" />
       </template>
@@ -86,7 +89,7 @@ watch(() => props.panel, () => request(), { immediate: true })
     <template #body>
       <UForm v-if="edit" :state="edit" :disabled="busy" class="space-y-4" @submit="request(true)">
         <UFormField name="price" :label="t('salePrice')" required :help="edit.unit" :error="error ? t(error) : undefined">
-          <UInput v-model="edit.price" class="w-full" dir="ltr" inputmode="decimal" autofocus />
+          <UInput v-bind="numericField(edit, 'price')" class="w-full" autofocus />
         </UFormField>
         <UFieldGroup>
           <UButton type="submit" :label="t('save')" :loading="busy" />

@@ -1,4 +1,5 @@
 <script setup>
+import { displayColumn, money, digits } from './numberFormat'
 import { computed, reactive, ref, watch } from 'vue'
 import TransactionEditor from './TransactionEditor.vue'
 import StockDate from './StockDate.vue'
@@ -22,7 +23,7 @@ const descending = ref(false)
 const dates = ['startDate', 'endDate']
 const filters = reactive({ accountId: 0, currencyId: 0, startDate: '', endDate: '' })
 const keys = ['date', 'account', 'referencedAccount', 'currency', 'transactionType', ...amounts, 'remarks', 'document']
-const columns = computed(() => keys.map(accessorKey => ({ accessorKey, header: t(accessorKey) })))
+const columns = computed(() => keys.map(accessorKey => displayColumn(accessorKey, t(accessorKey))))
 watch(calendar, (system, previous) => {
   for (const key of dates) {
     const iso = previous ? readDate(filters[key], previous)?.toString() : today(timeZone).toString()
@@ -108,7 +109,7 @@ watch(() => props.panel, () => run(true), { immediate: true })
   <UCard v-if="!editing && !error" class="min-w-0 overflow-hidden bg-elevated"
     :ui="{ header: 'flex flex-wrap items-center justify-between gap-3 print:hidden', body: 'p-0 sm:p-0' }">
     <template #header>
-      <UBadge variant="subtle" :label="t('records') + ' · ' + results.length" />
+      <UBadge variant="subtle" :label="t('records') + ' · ' + digits(results.length)" />
       <UInput v-model="search" :placeholder="t('historySearch')" :aria-label="t('historySearch')" dir="auto"
         icon="i-lucide-search" class="w-full sm:w-64" />
       <UFieldGroup class="w-full md:hidden">
@@ -121,12 +122,12 @@ watch(() => props.panel, () => run(true), { immediate: true })
       <UPageCard v-for="row in results" :key="row.id" variant="naked" class="p-4 break-words"
         :title="row.account" :description="row.remarks" :ui="{ footer: 'flex flex-wrap gap-2' }">
         <template #footer>
-          <UBadge color="neutral" variant="soft" :label="'#' + row.id" />
+          <UBadge color="neutral" variant="soft" :label="'#' + digits(row.id)" />
           <UBadge variant="subtle" :label="row.transactionType" />
           <UBadge variant="outline" :label="t('referencedAccount') + ' · ' + row.referencedAccount" />
-          <UBadge v-for="key in amounts" :key="key" color="neutral" variant="subtle" :label="t(key) + ' ' + row[key] + ' ' + row.currency" />
+          <UBadge v-for="key in amounts" :key="key" color="neutral" variant="subtle" :label="t(key) + ' ' + money(row[key]) + ' ' + row.currency" />
           <UButton v-if="row.document" size="xs" variant="link" :label="t('document')" @click="documentUrl = row.document" />
-          <UBadge color="neutral" variant="soft" dir="ltr" :label="row.date" />
+          <UBadge color="neutral" variant="soft" dir="ltr" :label="digits(row.date)" />
         </template>
       </UPageCard>
     </UPageList>
@@ -138,7 +139,7 @@ watch(() => props.panel, () => run(true), { immediate: true })
           @click="order(key)" />
       </template>
       <template #date-cell="{ row }">
-        <UBadge dir="ltr" variant="soft" color="neutral" class="tabular-nums" :label="row.original.date" />
+        <UBadge dir="ltr" variant="soft" color="neutral" class="tabular-nums" :label="digits(row.original.date)" />
       </template>
       <template #transactionType-cell="{ row }">
         <UBadge variant="subtle" :label="row.original.transactionType" />

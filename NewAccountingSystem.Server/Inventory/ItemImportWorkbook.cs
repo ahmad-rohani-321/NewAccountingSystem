@@ -27,6 +27,15 @@ internal static class ItemImportWorkbook
         var labels = language switch { "en" => English, "fa" => Dari, _ => Headers };
         var categoryOptions = GetOptions(categories);
         var unitOptions = GetOptions(units);
+        return Template("Items", language, labels, MaxRows, [2, 3], categoryOptions, unitOptions,
+            [("G", "ItemCategories", labels[6]), ("H", "ItemUnits", labels[7])]);
+    }
+
+    private static string Column(int index) => (index < 26 ? "" : Column(index / 26 - 1)) + (char)('A' + index % 26);
+
+    internal static byte[] Template(string title, string language, string[] labels, int limit, int[] textColumns,
+        string[] categoryOptions, string[] unitOptions, (string Column, string List, string Label)[] dropdowns)
+    {
         using var output = new MemoryStream();
         using (var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
         {
@@ -49,7 +58,7 @@ internal static class ItemImportWorkbook
                 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
                   <bookViews><workbookView activeTab="0"/></bookViews>
                   <sheets>
-                    <sheet name="Items" sheetId="1" r:id="rId1"/>
+                    <sheet name="{title}" sheetId="1" r:id="rId1"/>
                     <sheet name="Lists" sheetId="2" state="hidden" r:id="rId3"/>
                   </sheets>
                   <definedNames>
@@ -96,14 +105,14 @@ internal static class ItemImportWorkbook
                 """);
             var sheetData = new XElement(Spreadsheet + "sheetData", new XElement(Spreadsheet + "row",
                 new XAttribute("r", 1), new XAttribute("ht", 30), new XAttribute("customHeight", 1),
-                labels.Select((value, column) => TextCell($"{(char)('A' + column)}1", value, 1))));
-            for (var row = 2; row <= MaxRows + 1; row++)
+                labels.Select((value, column) => TextCell($"{Column(column)}1", value, 1))));
+            for (var row = 2; row <= limit + 1; row++)
             {
                 sheetData.Add(new XElement(Spreadsheet + "row", new XAttribute("r", row),
                     new XAttribute("ht", 21), new XAttribute("customHeight", 1),
-                    Enumerable.Range(0, Headers.Length).Select(column => new XElement(Spreadsheet + "c",
-                        new XAttribute("r", $"{(char)('A' + column)}{row}"),
-                        new XAttribute("s", (column is 2 or 3 ? 4 : 2) + row % 2)))));
+                    Enumerable.Range(0, labels.Length).Select(column => new XElement(Spreadsheet + "c",
+                        new XAttribute("r", $"{Column(column)}{row}"),
+                        new XAttribute("s", (textColumns.Contains(column) ? 4 : 2) + row % 2)))));
             }
 
             var sheet = new XElement(Spreadsheet + "worksheet",
@@ -112,13 +121,12 @@ internal static class ItemImportWorkbook
                     new XElement(Spreadsheet + "pane", new XAttribute("ySplit", 1), new XAttribute("topLeftCell", "A2"),
                         new XAttribute("activePane", "bottomLeft"), new XAttribute("state", "frozen")))),
                 new XElement(Spreadsheet + "cols",
-                    new[] { 25, 25, 20, 20, 35, 20, 25, 25 }.Select((width, index) => new XElement(Spreadsheet + "col",
+                    new[] { 25, 25, 20, 20, 35, 20, 25, 25 }.Concat(Enumerable.Repeat(30, labels.Length - 8)).Select((width, index) => new XElement(Spreadsheet + "col",
                         new XAttribute("min", index + 1), new XAttribute("max", index + 1),
                         new XAttribute("width", width), new XAttribute("customWidth", 1)))),
                 sheetData,
-                new XElement(Spreadsheet + "dataValidations", new XAttribute("count", 2),
-                    ListValidation($"G2:G{MaxRows + 1}", "ItemCategories", labels[6]),
-                    ListValidation($"H2:H{MaxRows + 1}", "ItemUnits", labels[7])));
+                new XElement(Spreadsheet + "dataValidations", new XAttribute("count", dropdowns.Length),
+                    dropdowns.Select(d => ListValidation($"{d.Column}2:{d.Column}{limit + 1}", d.List, d.Label))));
             WriteSheet(archive, 1, sheet);
 
             var lists = new XElement(Spreadsheet + "sheetData");
@@ -169,6 +177,9 @@ internal static class ItemImportWorkbook
     }
 
     internal static List<string[]> Read(Stream stream)
+        => Read(stream, [Headers, English, Dari, PreviousHeaders], MaxRows);
+
+    internal static List<string[]> Read(Stream stream, string[][] headers, int limit, bool strict = false)
     {
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
         var sharedStrings = ReadPart(archive, "xl/sharedStrings.xml")?.Root?.Elements(Spreadsheet + "si")
@@ -181,10 +192,11 @@ internal static class ItemImportWorkbook
         }
 
         var result = new List<string[]>();
+        var width = headers.Max(h => h.Length);
         var columnCount = 0;
         foreach (var row in rows)
         {
-            var values = new string[PreviousHeaders.Length];
+            var values = new string[width];
             Array.Fill(values, "");
             var column = 0;
             foreach (var cell in row.Elements(Spreadsheet + "c"))
@@ -204,6 +216,8 @@ internal static class ItemImportWorkbook
                     column--;
                 }
 
+                if (strict && (cell.Element(Spreadsheet + "f") != null ||
+                    ((column < 0 || column >= width) && cell.HasElements))) throw new InvalidDataException();
                 if (column >= 0 && column < values.Length)
                 {
                     var value = (string?)cell.Element(Spreadsheet + "v") ?? "";
@@ -220,23 +234,12 @@ internal static class ItemImportWorkbook
 
             if (columnCount == 0)
             {
-                if (new[] { Headers, English, Dari }.Any(header => values.Take(Headers.Length).SequenceEqual(header)) &&
-                    values.Skip(Headers.Length).All(string.IsNullOrEmpty))
-                {
-                    columnCount = Headers.Length;
-                }
-                else if (values.SequenceEqual(PreviousHeaders))
-                {
-                    columnCount = PreviousHeaders.Length;
-                }
-                else
-                {
-                    throw new InvalidDataException();
-                }
+                columnCount = headers.FirstOrDefault(h => values.Take(h.Length).SequenceEqual(h) &&
+                    values.Skip(h.Length).All(string.IsNullOrEmpty))?.Length ?? throw new InvalidDataException();
             }
             else if (values.Take(columnCount).Any(x => x.Length > 0))
             {
-                if (result.Count == MaxRows)
+                if (result.Count == limit)
                 {
                     throw new InvalidDataException();
                 }

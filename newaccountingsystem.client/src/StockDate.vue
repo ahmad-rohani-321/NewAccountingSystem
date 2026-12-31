@@ -1,4 +1,5 @@
 <script setup>
+import { digits, numberSettings } from './numberFormat'
 import { ref } from 'vue'
 import { today } from '@internationalized/date'
 import { calendar, language } from './preferences'
@@ -22,14 +23,14 @@ function pick(date) {
 
 <template>
   <UFieldGroup class="w-full">
-    <UInput v-model="value" dir="ltr" autocomplete="off" placeholder="YYYY-MM-DD" class="grow min-w-0" />
+    <UInput :model-value="digits(value)" @update:model-value="value = digits($event, false)" dir="ltr" autocomplete="off" placeholder="YYYY-MM-DD" class="grow min-w-0" />
     <UPopover v-model:open="open" :content="{ align: 'end' }">
       <UButton type="button" color="neutral" variant="outline" icon="i-lucide-calendar-days" :aria-label="label" />
       <template #content>
         <UCalendar :key="calendar + language" :model-value="readDate(value, calendar) || current()"
-          :locale="locales[language] + '-u-ca-' + calendar" weekday-format="short" :week-starts-on="6" prevent-deselect
+          :locale="locales[language] + '-u-ca-' + calendar + '-nu-' + (numberSettings.arabic ? 'arabext' : 'latn')" weekday-format="short" :week-starts-on="6" prevent-deselect
           class="p-3" @update:model-value="pick">
-          <template #heading="{ date }">{{ formatDate(date, language, false) }}</template>
+          <template #heading="{ date }">{{ digits(formatDate(date, language, false)) }}</template>
           <template #week-day="{ day }">{{ weekdays[language]?.[day] ?? (language === 'fa' ? day.slice(0, 1) : day) }}</template>
         </UCalendar>
       </template>

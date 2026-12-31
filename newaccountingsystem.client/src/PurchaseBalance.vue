@@ -1,4 +1,5 @@
 <script setup>
+import { money } from './numberFormat'
 import { ref, watch } from 'vue'
 import { language } from './preferences'
 import { amountWords } from './amountWords'
@@ -21,6 +22,6 @@ watch(() => [props.account, props.currency], async ([account, currency], _, clea
 
 <template>
   <UBadge v-if="balance != null" variant="soft" color="neutral" class="whitespace-normal"
-    :label="t('balance') + ' · ' + balance + ' (' + amountWords(balance, language) + ')'" />
+    :label="t('balance') + ' · ' + money(balance) + ' (' + amountWords(balance, language) + ')'" />
   <UBadge v-else-if="balance === undefined" variant="soft" color="error" :label="t('error')" />
 </template>
