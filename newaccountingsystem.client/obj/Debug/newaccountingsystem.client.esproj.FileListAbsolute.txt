@@ -1,1 +1,0 @@
-D:\Projects\NewAccountingSystem\newaccountingsystem.client\obj\Debug\newaccountingsystem.client.esproj.CoreCompileInputs.cache
