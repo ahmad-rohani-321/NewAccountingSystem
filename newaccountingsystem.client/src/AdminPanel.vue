@@ -12,6 +12,7 @@ import UserEditor from './UserEditor.vue'
 import SettingsSetup from './SettingsSetup.vue'
 import InventoryList from './InventoryList.vue'
 import AccountOperation from './AccountOperation.vue'
+import CompanyInformation from './CompanyInformation.vue'
 import { accountListing } from './accountAmounts.js'
 
 const props = defineProps({ session: { type: Object, required: true }, logoutError: String })
@@ -38,6 +39,7 @@ function accountActions(row) {
   return actions
 }
 const BulkAccounts = defineAsyncComponent(() => import('./BulkAccounts.vue'))
+const canBulkAdd = computed(() => panel.value?.canCreateAccount && ['accounts', 'accountManagement'].includes(section.value))
 const accountTitle = computed(() => {
   if (!accountEditor.value) return section.value
   if (accountEditor.value.bulk) return 'bulkAccounts'
@@ -81,6 +83,7 @@ const icons = {
   ...reportIcons,
   activity: 'history', users: 'users', settings: 'settings-2', currencies: 'coins',
   backupRestore: 'database-backup',
+  companyInformation: 'building-2',
   profile: 'user-round',
 }
 const fields = {
@@ -184,6 +187,7 @@ async function refresh() {
     if (result.grants.includes('accounts')) result.grants.push('accountManagement')
     if (result.canViewContributors) result.grants.push('contributors')
     if (editor.value && panel.value.grants.join() !== result.grants.join()) editor.value = null
+    result.logoVersion = logoVersion
     panel.value = result
     const key = requested.value
     if (!Object.hasOwn(icons, key) || (key !== 'home' && !can(key))) {
@@ -294,6 +298,11 @@ async function edit(row) {
     if (table.value === 'users') editor.value = record
   } catch { toast.add({ title: t('denied'), color: 'warning' }) }
 }
+let logoVersion = 0
+function companySaved() {
+  logoVersion++
+  refresh()
+}
 async function save(data, settings = false) {
   if (saving.value) return
   saving.value = true
@@ -352,11 +361,13 @@ async function save(data, settings = false) {
         <InventoryList v-for="key in inventoryLists" :key="key" :section="key" :panel="panel"
           :token="session.csrfToken" @reload="emit('reload')" />
       </template>
-      <BulkAccounts v-else-if="accountEditor?.bulk && section === 'accounts' && panel.canCreateAccount"
+      <BulkAccounts v-else-if="accountEditor?.bulk && canBulkAdd" :contacts-only="section === 'accountManagement'"
         :token="session.csrfToken" @cancel="accountEditor = null" @saved="accountSaved" @reload="emit('reload')" />
       <AccountCreation v-else-if="accountEditor && sortable && panel.canCreateAccount" :section="section"
         :account-id="accountEditor.id" :token="session.csrfToken" @cancel="accountEditor = null" @saved="accountSaved" @reload="emit('reload')" />
       <UserProfile v-else-if="section === 'profile'" :panel="panel" :session="session" :display="display" @reload="emit('reload')" />
+      <CompanyInformation v-else-if="section === 'companyInformation'" :key="panel.logoVersion"
+        :company="panel.companyInfo" :token="session.csrfToken" @saved="companySaved" @reload="emit('reload')" />
       <BackupRestore v-else-if="section === 'backupRestore'" :token="session.csrfToken" @reload="emit('reload')" />
       <CurrencySettings v-else-if="section === 'currencies'" :token="session.csrfToken"
         :editable="panel.canManageCurrencies" @reload="emit('reload')" />
@@ -383,7 +394,7 @@ async function save(data, settings = false) {
           </template>
           <UButton v-if="overview" :label="t('viewAll')" variant="link" :trailing-icon="rtl ? 'i-lucide-arrow-left' : 'i-lucide-arrow-right'" @click="navigate(table)" />
           <template v-else-if="sortable && panel.canCreateAccount">
-            <UButton v-if="section === 'accounts'" icon="i-lucide-list-plus" variant="soft" :label="t('bulkAccounts')" @click="accountEditor = { bulk: true }" />
+            <UButton v-if="canBulkAdd" icon="i-lucide-list-plus" variant="soft" :label="t('bulkAccounts')" @click="accountEditor = { bulk: true }" />
             <UButton icon="i-lucide-plus" :label="t('createAccount')" @click="accountEditor = {}" />
           </template>
           <UButton v-else-if="section === 'users' && can('createUser')" icon="i-lucide-user-plus" :label="t('createUser')" @click="edit()" />

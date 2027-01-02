@@ -43,6 +43,10 @@ public sealed class PanelAccess(ApplicationDbContext db)
         ["assign"] = PermissionCategory.UserManagement
     };
 
+    internal static bool CanManageCompany(ClaimsPrincipal user, HashSet<string> grants) =>
+        user.IsInRole(nameof(UserType.SuperAdmin)) ||
+        (user.IsInRole(nameof(UserType.Admin)) && grants.Contains("settings") && grants.Contains("editSettings"));
+
     public async Task<HashSet<string>> For(ClaimsPrincipal principal)
     {
         if (principal.IsInRole(nameof(UserType.SuperAdmin))) return [.. Catalog.Keys];

@@ -132,7 +132,40 @@ public class AuthController(ApplicationDbContext db, PanelAccess access, IAntifo
     [Authorize(Roles = nameof(UserType.SuperAdmin))]
     [HttpPost("company")]
     [RequestSizeLimit(1_100_000)]
-    public async Task<IActionResult> CreateCompany([FromForm] CompanyRequest request)
+    public Task<IActionResult> CreateCompany([FromForm] CompanyRequest request) => SaveCompany(request, false);
+
+    [Authorize(Roles = "SuperAdmin,Admin")]
+    [HttpPut("company")]
+    [RequestSizeLimit(1_100_000)]
+    public async Task<IActionResult> UpdateCompany([FromForm] CompanyRequest request, [FromForm] bool removeLogo = false)
+    {
+        if (!PanelAccess.CanManageCompany(User, await access.For(User))) return Forbid();
+        if (removeLogo || string.IsNullOrWhiteSpace(request.Address) || string.IsNullOrWhiteSpace(request.FirstPhone))
+            return BadRequest();
+        return await SaveCompany(request, true);
+    }
+
+    private static string? LogoType(byte[] bytes) => bytes switch
+    {
+        [137, 80, 78, 71, 13, 10, 26, 10, ..] => "image/png",
+        [255, 216, 255, ..] => "image/jpeg",
+        _ => null
+    };
+
+    internal static bool ValidCompanyLogo(string? logo)
+    {
+        if (string.IsNullOrEmpty(logo) || logo.Length > 1_398_127) return false;
+        var parts = logo.Split(',', 2);
+        if (parts.Length != 2 || parts[0] is not ("data:image/png;base64" or "data:image/jpeg;base64")) return false;
+        try
+        {
+            var bytes = Convert.FromBase64String(parts[1]);
+            return bytes.Length <= 1_048_576 && parts[0] == $"data:{LogoType(bytes)};base64";
+        }
+        catch (FormatException) { return false; }
+    }
+
+    private async Task<IActionResult> SaveCompany(CompanyRequest request, bool edit)
     {
         var logo = string.Empty;
         if (request.Logo is { } file)
@@ -141,29 +174,26 @@ public class AuthController(ApplicationDbContext db, PanelAccess access, IAntifo
             using var buffer = new MemoryStream();
             await file.CopyToAsync(buffer);
             var bytes = buffer.ToArray();
-            var type = bytes switch
-            {
-                [137, 80, 78, 71, 13, 10, 26, 10, ..] => "image/png",
-                [255, 216, 255, ..] => "image/jpeg",
-                _ => null
-            };
+            var type = LogoType(bytes);
             if (type is null) return BadRequest();
             logo = $"data:{type};base64,{Convert.ToBase64String(bytes)}";
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync();
-        if (await db.CompanyInformations.AnyAsync()) return Conflict();
-        db.CompanyInformations.Add(new CompanyInformation
+        var company = await db.CompanyInformations.OrderBy(c => c.ID).FirstOrDefaultAsync();
+        if (!edit && company != null) return Conflict();
+        if (edit && request.Logo == null && !ValidCompanyLogo(company?.Logo)) return BadRequest();
+        if (company == null)
         {
-            Name = request.Name.Trim(),
-            Address = request.Address?.Trim() ?? string.Empty,
-            FirstPhone = request.FirstPhone?.Trim() ?? string.Empty,
-            SecondPhone = request.SecondPhone?.Trim() ?? string.Empty,
-            Email = request.Email?.Trim() ?? string.Empty,
-            Logo = logo,
-            CreatedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)!,
-            CreationDate = DateTime.UtcNow
-        });
+            company = new CompanyInformation { CreatedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)!, CreationDate = DateTime.UtcNow };
+            db.CompanyInformations.Add(company);
+        }
+        company.Name = request.Name.Trim();
+        company.Address = request.Address?.Trim() ?? string.Empty;
+        company.FirstPhone = request.FirstPhone?.Trim() ?? string.Empty;
+        company.SecondPhone = request.SecondPhone?.Trim() ?? string.Empty;
+        company.Email = request.Email?.Trim() ?? string.Empty;
+        if (!edit || request.Logo != null) company.Logo = logo;
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return NoContent();

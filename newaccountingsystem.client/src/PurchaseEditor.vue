@@ -159,9 +159,12 @@ async function submit(autoPrint = false) {
         <UFormField v-for="field in ['totalAmount', 'paid', 'remainingAmount']" :key="field" :name="field" :label="t(field)"
           :help="amountWords(field === 'paid' ? decimal(form.paid) : field === 'totalAmount' ? total : due, language)">
           <UInput v-if="field === 'paid'" v-bind="numericField(form, 'paid')" class="w-full" />
-          <UInput v-else :model-value="money(field === 'totalAmount' ? total : due)" readonly dir="ltr" class="w-full">
-            <template #trailing>{{ currencyName }}</template>
-          </UInput>
+          <UFieldGroup v-else class="w-full">
+            <UInput :model-value="money(field === 'totalAmount' ? total : due)" readonly dir="ltr" class="min-w-0 flex-1" />
+            <UBadge v-if="currencyName" color="neutral" variant="outline" class="max-w-[45%] whitespace-normal wrap-anywhere">
+              {{ currencyName }}
+            </UBadge>
+          </UFieldGroup>
         </UFormField>
       </UPageGrid>
       <UAlert v-if="paymentHeld" class="mt-4" :title="t('purchasePaymentHeld')" color="warning" variant="soft" />

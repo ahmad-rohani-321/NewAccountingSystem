@@ -20,7 +20,7 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
     [HttpGet("logo")]
     public async Task<IActionResult> Logo()
     {
-        var logo = await db.CompanyInformations.Select(c => c.Logo).FirstOrDefaultAsync();
+        var logo = await db.CompanyInformations.OrderBy(c => c.ID).Select(c => c.Logo).FirstOrDefaultAsync();
         if (string.IsNullOrEmpty(logo)) return NotFound();
         var type = logo.Split(',', 2)[0] switch
         {
@@ -36,7 +36,7 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
     [HttpGet]
     public async Task<IActionResult> Overview()
     {
-        var brand = await db.CompanyInformations.Select(c => new { c.Name, c.Address, c.FirstPhone, c.SecondPhone, c.Email,
+        var brand = await db.CompanyInformations.OrderBy(c => c.ID).Select(c => new { c.Name, c.Address, c.FirstPhone, c.SecondPhone, c.Email,
             HasLogo = c.Logo != null && (c.Logo.StartsWith("data:image/png;base64,") || c.Logo.StartsWith("data:image/jpeg;base64,")) })
             .FirstOrDefaultAsync();
         var company = brand?.Name;
@@ -44,6 +44,7 @@ public class PanelController(ApplicationDbContext db, PanelAccess access) : Cont
             return Conflict();
 
         var grants = await access.For(User);
+        if (PanelAccess.CanManageCompany(User, grants)) grants.Add("companyInformation");
         var counts = new Dictionary<string, int>();
         async Task Count(string key, IQueryable<object> query)
         {

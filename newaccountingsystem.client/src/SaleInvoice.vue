@@ -1,9 +1,10 @@
 <script setup>
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { now, toCalendarDate } from '@internationalized/date'
 import { digits, money as format, quantity } from './numberFormat'
 import { useHead } from '#imports'
 import { languageCodes } from './preferences'
-import { calendarDate, dateText } from './calendar'
+import { calendarDate, dateText, timeZone } from './calendar'
 import { localized, t } from './locale'
 
 const props = defineProps({ data: Object, autoPrint: Boolean, hasLogo: Boolean })
@@ -12,7 +13,18 @@ const invoice = props.data
 const company = invoice.company || {}
 const locale = languageCodes[invoice.settings.InvoiceLanguage] || 'en'
 const label = key => localized(key, locale, 'invoice')
-const date = digits(dateText(calendarDate(invoice.date, invoice.settings.InvoiceDate === 'HJ' ? 'persian' : 'gregory')))
+const calendar = invoice.settings.InvoiceDate === 'HJ' ? 'persian' : 'gregory'
+const date = digits(dateText(calendarDate(invoice.date, calendar)))
+function printTimestamp() {
+  const current = now(timeZone)
+  const day = dateText(calendarDate(toCalendarDate(current).toString(), calendar)).replaceAll('-', '/')
+  const time = [current.hour, current.minute].map(value => String(value).padStart(2, '0')).join(':')
+  return { date: digits(day), time: digits(time) }
+}
+const printedAt = ref(printTimestamp())
+function updateTimestamp() {
+  printedAt.value = printTimestamp()
+}
 const paper = invoice.settings.SaleInvoicePrintPageType
 const thermal = paper === 'Thermal'
 const size = ref(paper === 'A5' ? 'A5' : 'A4')
@@ -44,9 +56,15 @@ async function print() {
   await document.fonts.ready
   const images = sheet.value?.$el?.querySelectorAll('img') || []
   await Promise.all(Array.from(images, image => image.decode().catch(() => {})))
+  updateTimestamp()
+  await nextTick()
   if (sheet.value) window.print()
 }
-onMounted(() => { if (props.autoPrint) print() })
+onMounted(() => {
+  window.addEventListener('beforeprint', updateTimestamp)
+  if (props.autoPrint) print()
+})
+onUnmounted(() => window.removeEventListener('beforeprint', updateTimestamp))
 </script>
 
 <template>
@@ -63,19 +81,12 @@ onMounted(() => { if (props.autoPrint) print() })
         <UPageGrid class="bill-brand">
           <UUser :name="company.name" :description="company.address" :avatar="{ src: hasLogo ? '/api/panel/logo' : undefined,
             alt: company.name, loading: 'eager' }" :ui="{ root: 'bill-user', avatar: 'bill-mark', name: 'bill-company', description: 'bill-muted' }" />
-          <strong dir="ltr" class="bill-english">SALES INVOICE</strong>
-        </UPageGrid>
-        <UPageGrid class="bill-heading">
-          <UPageList>
+          <UPageList class="text-end">
             <h1>{{ label('billTitle') }}</h1>
             <span class="bill-muted">{{ label('billSubtitle') }}</span>
-            <UBadge v-if="invoice.held || invoice.refunded" class="self-start" color="warning" :label="status" />
-          </UPageList>
-          <UPageList class="bill-serial" dir="ltr">
-            <span>INVOICE NO.</span>
-            <strong>#{{ serial }}</strong>
           </UPageList>
         </UPageGrid>
+        <UBadge v-if="invoice.held || invoice.refunded" class="self-start mt-2" color="warning" :label="status" />
         <UPageGrid class="bill-panels">
           <UPageList v-for="panel in panels" :key="panel.title" class="bill-panel">
             <strong>{{ label(panel.title) }}</strong>
@@ -96,15 +107,12 @@ onMounted(() => { if (props.autoPrint) print() })
           </template>
         </UTable>
         <UPageGrid class="bill-summary">
-          <UPageList class="bill-note">
+          <UPageList v-if="invoice.remarks?.trim()" class="bill-note">
             <strong>{{ label('billNotes') }}</strong>
-            <span v-if="invoice.remarks">{{ invoice.remarks }}</span>
-            <span>{{ label('invoiceReturns') }}</span>
-            <strong>{{ label('billNotice') }}</strong>
-            <span>{{ label('billReview') }}</span>
+            <span dir="auto">{{ invoice.remarks }}</span>
           </UPageList>
           <UPageList class="bill-totals">
-            <dl v-for="key in ['totalAmount', 'billDiscount', ...fields.slice(1)]" :key="key" :class="key">
+            <dl v-for="key in fields" :key="key" :class="key">
               <dt>{{ label(key) }}</dt>
               <dd dir="ltr">{{ format(invoice[key]) }}</dd>
             </dl>
@@ -120,7 +128,13 @@ onMounted(() => { if (props.autoPrint) print() })
         <UPageList>
           <span v-for="[key, value] in contacts" :key="key"><b>{{ label(key) }}:</b> <bdi>{{ value }}</bdi></span>
         </UPageList>
-        <span>{{ label('invoiceValidity') }}</span>
+        <UPageList class="text-end">
+          <span>{{ label('invoiceValidity') }}</span>
+          <span>
+            {{ label('billPrintDate') }}: <bdi dir="ltr">{{ printedAt.date }}</bdi>
+            &middot; {{ label('billPrintTime') }}: <bdi dir="ltr">{{ printedAt.time }}</bdi>
+          </span>
+        </UPageList>
       </UPageGrid>
     </UPageList>
     <UPageList v-else :lang="locale" :dir="locale === 'en' ? 'ltr' : 'rtl'" class="gap-4 text-start">
@@ -140,6 +154,10 @@ onMounted(() => { if (props.autoPrint) print() })
       <USeparator />
       <UPageCard variant="naked" :description="label('invoiceReturns')" />
       <UPageCard variant="naked" :title="label('invoiceStamp')" :description="label('invoiceValidity')" />
+      <span>
+        {{ label('billPrintDate') }}: <bdi dir="ltr">{{ printedAt.date }}</bdi>
+        &middot; {{ label('billPrintTime') }}: <bdi dir="ltr">{{ printedAt.time }}</bdi>
+      </span>
     </UPageList>
   </UCard>
 </template>
@@ -178,7 +196,7 @@ onMounted(() => { if (props.autoPrint) print() })
   content: ""; display: block; height: .8em; margin-inline: calc(-1 * var(--pad));
   background: linear-gradient(to right, #c79d55 28%, #106257 28%, var(--pine));
 }
-.bill :is(.bill-brand,.bill-heading,.bill-items,.bill-footer,.bill-signatures,.bill-panels,.bill-summary) {
+.bill :is(.bill-brand,.bill-items,.bill-footer,.bill-signatures,.bill-panels,.bill-summary) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 1.2em;
@@ -190,13 +208,10 @@ onMounted(() => { if (props.autoPrint) print() })
 .bill .bill-mark img { object-fit: contain; }
 .bill .bill-company { color: var(--pine); font-size: 1.72em; font-weight: 850; line-height: 1.45; white-space: normal; }
 .bill .bill-muted,.bill small { display: block; font-size: .88em; color: var(--muted); white-space: normal; }
-.bill .bill-english { color: var(--teal); font: bold .95em Arial,sans-serif; letter-spacing: .17em; }
-.bill .bill-heading { padding: 1.45em 0; align-items: start; }
+.bill .bill-panels { margin-top: 1em; }
 .bill h1,.bill h2 { color: var(--pine); font-weight: 900; line-height: 1.35; }
 .bill h1 { font-size: 2.45em; }
 .bill h2 { font-size: 1.25em; }
-.bill .bill-serial { color: var(--muted); letter-spacing: .12em; font: .9em Arial,sans-serif; text-align: left; }
-.bill .bill-serial strong { font-size: 2.25em; color: var(--teal); letter-spacing: normal; padding-top: .15em; }
 .bill .bill-panels { grid-template-columns: 1.22fr 1fr; align-items: stretch; }
 .bill .bill-panel { background: var(--fog); border: 1px solid var(--line); border-radius: 1em; padding: 1em 1.25em; gap: .85em; }
 .bill .bill-panel strong,.bill .bill-note strong { color: var(--teal); font-weight: 800; }
@@ -225,7 +240,7 @@ onMounted(() => { if (props.autoPrint) print() })
 .bill .bill-lines thead::after { display: none; }
 .bill .bill-summary { grid-template-columns: 1.1fr 1fr; gap: 2em; align-items: start; margin-top: 1.3em; }
 .bill .bill-note { border-inline-start: .3em solid var(--teal); padding: 1.1em; background: var(--fog); border-radius: .65em; gap: .9em; white-space: pre-line; font-size: .9em; }
-.bill .bill-totals { border: 1px solid var(--line); border-radius: .95em; overflow: hidden; }
+.bill .bill-totals { grid-column: 2; border: 1px solid var(--line); border-radius: .95em; overflow: hidden; }
 .bill .bill-totals dl { grid-template-columns: 1fr 45%; padding: .74em 1.1em; border-bottom: 1px solid var(--line); }
 .bill .bill-totals dd { text-align: right; }
 .bill[dir=rtl] .bill-totals dd { text-align: left; }
@@ -236,11 +251,9 @@ onMounted(() => { if (props.autoPrint) print() })
 .bill .bill-signatures { grid-template-columns: 1fr 1fr; text-align: center; gap: 4em; color: var(--muted); font-size: .9em; padding: 2em 0; }
 .bill .bill-signatures span { border-top: 1px dashed #83a59e; padding-top: 1.2em; }
 .bill .bill-footer { margin-top: auto; padding: 1.5em var(--pad); background: var(--pine); color: white; font-size: .83em; grid-template-columns: 1fr 1fr; line-height: 1.85; }
-.bill .bill-footer > span { text-align: end; }
-.bill :is(.bill-brand,.bill-heading,.bill-panels,tr,.bill-summary,.bill-signatures,.bill-footer) { break-inside: avoid; }
+.bill :is(.bill-brand,.bill-panels,tr,.bill-summary,.bill-signatures,.bill-footer) { break-inside: avoid; }
 .bill[data-paper="A5"] .bill-brand { padding: .75em 0; }
 .bill[data-paper="A5"] .bill-mark { width: 3.8em; height: 3.8em; }
-.bill[data-paper="A5"] .bill-heading { padding: .8em 0; }
 .bill[data-paper="A5"] .bill-panel { gap: .45em; padding: .75em; }
 .bill[data-paper="A5"] .bill-items { padding: .9em 0 .55em; }
 .bill[data-paper="A5"] .bill-lines :is(th,td) { padding: .4em .32em; }

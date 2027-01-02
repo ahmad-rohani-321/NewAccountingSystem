@@ -36,6 +36,7 @@ export const sectionPaths = {
   settings: '/settings',
   users: '/settings/users',
   currencies: '/settings/currencies',
+  companyInformation: '/settings/company-information',
   backupRestore: '/settings/backup-restore',
 }
 

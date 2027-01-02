@@ -23,7 +23,7 @@ const groups = [
     'SalesDashboard', 'PurchasesDashboard', 'AccountBalancesDashboard', 'BalanceSheet',
     'StockCard', 'WarehouseActivity', 'ItemTradeHistory', 'PaymentRegister', 'CreditTrades', 'AccountStatement', 'activity',
   ]],
-  ['Settings', 'i-lucide-settings', ['settings', 'currencies', 'backupRestore', 'users']],
+  ['Settings', 'i-lucide-settings', ['settings', 'companyInformation', 'currencies', 'backupRestore', 'users']],
 ]
 function go(key) {
   dialog.value = ''
@@ -85,7 +85,7 @@ watch(() => props.section, () => { mobile.value = false })
           :icon="mobile ? 'i-lucide-x' : 'i-lucide-menu'" :aria-label="t(mobile ? 'close' : 'open')"
           aria-controls="workspace-navigation" :aria-expanded="mobile" @click="mobile = !mobile" />
         <UButton color="neutral" variant="link" class="min-w-0 p-0" :aria-label="t('home')" @click="go('home')">
-          <UUser :name="panel?.company" :avatar="{ src: panel?.hasLogo ? '/api/panel/logo' : undefined, icon: 'i-lucide-building-2', class: 'rounded-xl ring ring-default bg-primary/10' }"
+          <UUser :name="panel?.company" :avatar="{ src: panel?.hasLogo ? '/api/panel/logo?v=' + (panel.logoVersion || 0) : undefined, icon: 'i-lucide-building-2', class: 'rounded-xl ring ring-default bg-primary/10' }"
             size="xl" :ui="{ name: 'truncate text-lg font-bold max-w-[52vw] sm:max-w-[30vw]' }" />
         </UButton>
       </template>

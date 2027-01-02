@@ -243,12 +243,13 @@ public sealed class AccountsController(ApplicationDbContext db, PanelAccess acce
     }
 
     [HttpGet("template")]
-    public async Task<IActionResult> Template(string language, CancellationToken ct)
+    public async Task<IActionResult> Template(string language, CancellationToken ct, [FromQuery] bool contactsOnly = false)
     {
         if (!await Authorized()) return Forbid();
         var index = language switch { "ps" => 1, "fa" => 2, _ => 0 };
         var available = await db.AccountTypes.Select(x => x.ID).ToListAsync(ct);
         var types = Rules.Where(r => available.Contains(r.Id) && CanCreate(r))
+            .Where(r => !contactsOnly || (r.Contact && r.Id != 8))
             .Select(r => SheetTypes[index][r.Id - 1]).ToArray();
         var labels = (await WorkbookHeaders(ct)).Headers[index];
         return File(ItemImportWorkbook.Template("Accounts", language, labels, 100, [1, 2, 3, 4, 5, 6, 7],

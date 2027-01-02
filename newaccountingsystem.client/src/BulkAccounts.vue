@@ -7,7 +7,7 @@ import { language } from './preferences'
 import { decimal, validAmount } from './accountAmounts.js'
 
 const numericField = useNumericField()
-const props = defineProps({ token: { type: String, required: true } })
+const props = defineProps({ token: { type: String, required: true }, contactsOnly: Boolean })
 const emit = defineEmits(['cancel', 'saved', 'reload'])
 const options = ref()
 const rows = ref([])
@@ -99,6 +99,7 @@ async function load() {
       return
     }
     options.value = await response.json()
+    if (props.contactsOnly) options.value.types = options.value.types.filter(type => type.contact && type.id !== 8)
     nextCode = Number(options.value.nextCode.slice(3))
     add()
     add()
@@ -160,7 +161,7 @@ onMounted(load)
     <UAlert icon="i-lucide-layers" variant="soft" :title="t('bulkLimit')" />
     <UCard :ui="{ body: 'flex flex-wrap gap-3 items-center' }">
       <UButton type="button" icon="i-lucide-download" color="neutral" variant="outline" :label="t('itemTemplate')"
-        :href="'/api/accounts/template?language=' + language" external download="Accounts.xlsx" />
+        :href="'/api/accounts/template?language=' + language + '&contactsOnly=' + contactsOnly" external download="Accounts.xlsx" />
       <UFileUpload accept=".xlsx" class="w-auto" :reset="true" :disabled="busy" @update:model-value="importSheet">
         <template #default="{ open }">
           <UButton type="button" icon="i-lucide-file-spreadsheet" :label="t('importSheet')" :disabled="busy" @click="open()" />
